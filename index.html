@@ -1,592 +1,1797 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>メンテナンス統合管理システム</title>
-  <style>
-    :root {
-      --bg-color: #f4f6f9;
-      --card-bg: #ffffff;
-      --accent-color: #007bff;
-      --highlight-color: #ff3b30;
-      --border-color: #dcdfe6;
-      --success-color: #28a745;
-      --warning-color: #ffc107;
-    }
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: var(--bg-color);
-      margin: 0;
-      padding: 8px;
-      padding-bottom: 250px;
-      color: #333;
-      overflow-x: hidden;
-    }
-    h1 {
-      font-size: 1.2rem;
-      text-align: center;
-      margin: 4px 0 12px 0;
-    }
-    
-    .tab-content { display: none; max-width: 800px; margin: 0 auto; }
-    .tab-content.active { display: block; }
-    #tab-map { max-width: 1100px; }
-    #tab-stock { max-width: 1100px; }
-    #tab-inventory { max-width: 1100px; }
-
-    .tab-nav {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 12px;
-      background: #e9ecef;
-      padding: 4px;
-      border-radius: 8px;
-      overflow-x: auto;
-      max-width: 800px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 10px 8px;
-      border: none;
-      background: transparent;
-      font-size: 0.85rem;
-      font-weight: bold;
-      color: #495057;
-      border-radius: 6px;
-      cursor: pointer;
-      text-align: center;
-      white-space: nowrap;
-    }
-    .tab-btn.active {
-      background: var(--card-bg);
-      color: var(--accent-color);
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-
-    .panel {
-      background: var(--card-bg);
-      padding: 12px;
-      border-radius: 10px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-      margin-bottom: 12px;
-      overflow: hidden;
-    }
-    .section-title {
-      font-weight: bold;
-      font-size: 0.95rem;
-      border-bottom: 2px solid var(--border-color);
-      padding-bottom: 4px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      max-width: 100%;
-      padding: 10px;
-      font-size: 16px !important; 
-      border: 1.5px solid var(--border-color);
-      border-radius: 6px;
-      outline: none;
-      margin-bottom: 8px;
-      background: #fff;
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      appearance: none;
-    }
-    input[type="date"] {
-      display: block;
-      min-height: 42px;
-      line-height: 1.3;
-    }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent-color);
-    }
-    label {
-      font-size: 0.85rem;
-      font-weight: bold;
-      color: #555;
-      display: block;
-      margin-bottom: 3px;
-    }
-    
-    .checkbox-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .checkbox-label {
-      display: inline-flex !important;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.9rem;
-      font-weight: normal !important;
-      color: #333;
-      cursor: pointer;
-      background: #f8f9fa;
-      padding: 6px 12px;
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      user-select: none;
-    }
-    .checkbox-label input[type="checkbox"] {
-      width: 18px !important;
-      height: 18px !important;
-      margin: 0 !important;
-      cursor: pointer;
-    }
-
-    .btn {
-      background: var(--accent-color);
-      color: #fff;
-      border: none;
-      padding: 12px 16px;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 0.95rem;
-      cursor: pointer;
-      width: 100%;
-      text-align: center;
-      text-decoration: none;
-      display: inline-block;
-    }
-    .btn-secondary { background: #6c757d; }
-    .btn-success { background: var(--success-color); }
-    .btn-danger { background: var(--highlight-color); }
-    .btn-warning { background: var(--warning-color); color: #212529; }
-    .btn-sm { padding: 6px 10px; font-size: 0.8rem; width: auto; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { border: 1px solid var(--border-color); padding: 6px; text-align: left; }
-    th { background: #f1f3f5; }
-    .clickable-part { color: var(--accent-color); text-decoration: underline; cursor: pointer; font-weight: bold; }
-    
-    .grid-2col {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      width: 100%;
-      margin-bottom: 8px;
-    }
-    @media (min-width: 600px) {
-      .grid-2col {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    .error-msg { color: #ff3b30; font-size: 0.8rem; font-weight: bold; margin-top: -4px; margin-bottom: 8px; display: none; }
-    .preview-box { background: #e9ecef; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; margin-top: 8px; word-break: break-all; }
-
-    #loadingOverlay {
-      display: none;
-      position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0, 0, 0, 0.6);
-      z-index: 9999;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-weight: bold;
-      font-size: 1.1rem;
-    }
-    .spinner {
-      width: 45px;
-      height: 45px;
-      border: 5px solid #f3f3f3;
-      border-top: 5px solid var(--accent-color);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin-bottom: 12px;
-    }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>メンテナンス統合管理システム</title>
+<style>
+:root{--bg-color:#f4f6f9;--card-bg:#fff;--accent-color:#007bff;--highlight-color:#ff3b30;--border-color:#dcdfe6;--success-color:#28a745;--warning-color:#ffc107}
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg-color);margin:0;padding:8px 8px 250px;color:#333;overflow-x:hidden}
+h1{font-size:1.2rem;text-align:center;margin:4px 0 12px}
+.tab-content{display:none;max-width:800px;margin:0 auto}
+.tab-content.active{display:block}
+#tab-map,#tab-stock,#tab-inventory{max-width:1100px}
+.tab-nav{display:flex;gap:4px;margin:0 auto 12px;background:#e9ecef;padding:4px;border-radius:8px;overflow-x:auto;max-width:800px}
+.tab-btn{flex:1;padding:10px 8px;border:none;background:transparent;font-size:.85rem;font-weight:bold;color:#495057;border-radius:6px;cursor:pointer;text-align:center;white-space:nowrap}
+.tab-btn.active{background:var(--card-bg);color:var(--accent-color);box-shadow:0 2px 4px rgba(0,0,0,.1)}
+.panel{background:var(--card-bg);padding:12px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.06);margin-bottom:12px;overflow:hidden}
+.section-title{font-weight:bold;font-size:.95rem;border-bottom:2px solid var(--border-color);padding-bottom:4px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+input:not([type="checkbox"]),select,textarea{width:100%;max-width:100%;padding:10px;font-size:16px!important;border:1.5px solid var(--border-color);border-radius:6px;outline:none;margin-bottom:8px;background:#fff;-webkit-appearance:none;-moz-appearance:none;appearance:none}
+input[type="date"]{display:block;min-height:42px;line-height:1.3}
+input:focus,select:focus,textarea:focus{border-color:var(--accent-color)}
+label{font-size:.85rem;font-weight:bold;color:#555;display:block;margin-bottom:3px}
+.checkbox-group{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.checkbox-label{display:inline-flex!important;align-items:center;gap:6px;font-size:.9rem;font-weight:normal!important;color:#333;cursor:pointer;background:#f8f9fa;padding:6px 12px;border:1px solid var(--border-color);border-radius:20px;user-select:none}
+.checkbox-label input[type="checkbox"]{width:18px!important;height:18px!important;margin:0!important;cursor:pointer}
+.btn{background:var(--accent-color);color:#fff;border:none;padding:12px 16px;border-radius:6px;font-weight:bold;font-size:.95rem;cursor:pointer;width:100%;text-align:center;text-decoration:none;display:inline-block}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:#6c757d}.btn-success{background:var(--success-color)}.btn-danger{background:var(--highlight-color)}.btn-warning{background:var(--warning-color);color:#212529}
+.btn-sm{padding:6px 10px;font-size:.8rem;width:auto}
+.status-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;font-size:.75rem;font-weight:bold}
+.status-done{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+.status-yet{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+.shelf-group{margin-bottom:12px;background:#fafafa;border:1px solid var(--border-color);border-radius:6px;padding:8px;overflow:hidden}
+.grid-a{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.grid-b{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.grid-c{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}
+.grid-d{display:grid;grid-template-columns:1fr;gap:4px}
+.cell{background:#fff;border:1px solid #adb5bd;border-radius:4px;min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.75rem;font-weight:bold;cursor:pointer}
+.cell.active{background:var(--highlight-color)!important;color:#fff!important;animation:blink .7s infinite alternate}
+@keyframes blink{0%{opacity:1}100%{opacity:.4}}
+.map-container{display:flex;flex-direction:column;gap:12px}
+@media(min-width:900px){.map-container{display:grid;grid-template-columns:2fr 1fr;align-items:start}.map-left{margin-bottom:0}}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{border:1px solid var(--border-color);padding:6px;text-align:left}
+th{background:#f1f3f5}
+.minus-stock{color:#ff3b30;font-weight:bold;background:#ffe6e6}
+.diff-minus{color:#ff3b30;font-weight:bold;background:#ffe6e6}
+.clickable-part{color:var(--accent-color);text-decoration:underline;cursor:pointer;font-weight:bold}
+.dynamic-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;width:100%;min-width:0}
+.preview-box{background:#e9ecef;padding:10px;border-radius:6px;font-family:monospace;font-size:.85rem;white-space:pre-wrap;margin-top:8px;word-break:break-all}
+.grid-2col{display:flex;flex-direction:column;gap:6px;width:100%;margin-bottom:8px}
+@media(min-width:600px){.grid-2col{display:grid;grid-template-columns:1fr 1fr}}
+.part-search-container{position:relative;flex:2;min-width:0}
+.part-dropdown-list{position:absolute;top:100%;left:0;width:100%;max-height:150px;overflow-y:auto;background:#fff;border:1px solid var(--border-color);border-radius:4px;z-index:100;display:none}
+.part-dropdown-item{padding:8px;font-size:.85rem;cursor:pointer;border-bottom:1px solid #f1f3f5}
+.part-dropdown-item:hover{background:#f8f9fa}
+.error-msg{color:#ff3b30;font-size:.8rem;font-weight:bold;margin-top:-4px;margin-bottom:8px;display:none}
+.unproc-card{background:#fff3cd;border:1px solid #ffeeba;padding:8px;border-radius:6px;margin-bottom:6px;font-size:.85rem}
+#loadingOverlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:9999;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:1.1rem}
+.spinner{width:45px;height:45px;border:5px solid #f3f3f3;border-top:5px solid var(--accent-color);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 
-  <div id="loadingOverlay">
-    <div class="spinner"></div>
-    <div id="loadingMsg">スプレッドシートと同期中...</div>
-  </div>
+<div id="loadingOverlay"><div class="spinner"></div><div id="loadingMsg">スプレッドシートと同期中...</div></div>
 
-  <h1>🔧 メンテナンス統合管理システム</h1>
+<h1>🔧 メンテナンス統合管理システム</h1>
 
-  <div class="tab-nav">
-    <button class="tab-btn active" id="btn-map" onclick="switchTab('map')">📍 棚マップ</button>
-    <button class="tab-btn" id="btn-move" onclick="switchTab('move')">🚚 倉庫移動</button>
-    <button class="tab-btn" id="btn-report" onclick="switchTab('report')">📝 作業報告</button>
-    <button class="tab-btn" id="btn-stock" onclick="switchTab('stock')">👤 個人在庫</button>
-    <button class="tab-btn" id="btn-inventory" onclick="switchTab('inventory')">📦 棚卸</button>
-  </div>
+<div class="tab-nav">
+  <button class="tab-btn active" id="btn-map" onclick="switchTab('map')">📍 棚マップ</button>
+  <button class="tab-btn" id="btn-move" onclick="switchTab('move')">🚚 倉庫移動</button>
+  <button class="tab-btn" id="btn-report" onclick="switchTab('report')">📝 作業報告</button>
+  <button class="tab-btn" id="btn-stock" onclick="switchTab('stock')">👤 個人在庫</button>
+  <button class="tab-btn" id="btn-inventory" onclick="switchTab('inventory')">📦 棚卸</button>
+</div>
 
-  <!-- タブ1: 棚マップ -->
-  <div id="tab-map" class="tab-content active">
-    <div class="map-container">
-      <div class="map-left panel">
-        <div class="section-title"><span>部品検索・棚マップ</span></div>
-        <input type="text" id="mapSearchInput" placeholder="🔍 品番・品名・棚番号を曖昧検索..." oninput="handleMapSearch()">
-        <div class="shelf-group"><div class="grid-a" id="mapShelfA"></div></div>
-      </div>
-      <div class="map-right panel">
-        <div class="section-title"><span>検索ヒット・部品一覧</span></div>
-        <div id="mapPartsList" style="max-height:600px; overflow-y:auto;">スプレッドシートから同期中...</div>
-      </div>
+<!-- タブ1: 棚マップ -->
+<div id="tab-map" class="tab-content active">
+  <div class="map-container">
+    <div class="map-left panel">
+      <div class="section-title"><span>部品検索・棚マップ <span style="font-size:.75rem;color:#007bff;font-weight:normal;">(💡 一覧の部品名をタップすると在庫管理・移動ポップアップが開きます)</span></span></div>
+      <input type="text" id="mapSearchInput" placeholder="🔍 品番・品名・棚番号を曖昧検索..." oninput="handleMapSearch()">
+      <div class="shelf-group"><div style="font-size:.8rem;font-weight:bold;margin-bottom:4px;">【棚 A】大型コンテナ (2段×4列)</div><div class="grid-a" id="mapShelfA"></div></div>
+      <div class="shelf-group"><div style="font-size:.8rem;font-weight:bold;margin-bottom:4px;">【棚 B】赤ボックス (6段×5列)</div><div class="grid-b" id="mapShelfB"></div></div>
+      <div class="shelf-group"><div style="font-size:.8rem;font-weight:bold;margin-bottom:4px;">【棚 C】青ボックス (上:C-1-1/C-1-2, 下:C-2-1/C-2-2)</div><div class="grid-c" id="mapShelfCTop" style="margin-bottom:4px;"></div><div class="grid-c" id="mapShelfCBottom"></div></div>
+      <div class="shelf-group"><div style="font-size:.8rem;font-weight:bold;margin-bottom:4px;">【棚D】キャビネット (D-1～D-3)</div><div class="grid-d" id="mapShelfD"></div></div>
+    </div>
+    <div class="map-right panel">
+      <div class="section-title"><span>検索ヒット・部品一覧</span></div>
+      <div id="mapPartsList" style="max-height:600px;overflow-y:auto;">スプレッドシートから同期中...</div>
     </div>
   </div>
+</div>
 
-  <!-- タブ2: 倉庫移動 -->
-  <div id="tab-move" class="tab-content">
-    <div class="panel">
-      <div class="section-title">
-        <span>🚚 倉庫移動依頼フォーム</span>
-        <button class="btn btn-secondary btn-sm" onclick="resetForm('move')">🔄 入力リセット</button>
-      </div>
-      
-      <label>依頼種別</label>
-      <select id="moveType" onchange="onMoveTypeChange(); saveDraft('move');">
-        <option value="倉庫移動">倉庫移動</option>
-        <option value="通常販売で出荷">通常販売で出荷</option>
-        <option value="大阪事務所在庫から発送（部品移動のみ）">大阪事務所在庫から発送（部品移動のみ）</option>
-        <option value="大阪事務所在庫から出荷（売り立て処理のみ）">大阪事務所在庫から出荷（売り立て処理のみ）</option>
-        <option value="ヘッドクリーナー在庫落とし">ヘッドクリーナー在庫落とし</option>
-      </select>
+<!-- タブ2: 倉庫移動 -->
+<div id="tab-move" class="tab-content">
+  <div class="panel">
+    <div class="section-title"><span>🚚 倉庫移動依頼フォーム</span><button class="btn btn-secondary btn-sm" onclick="resetForm('move')">🔄 入力リセット</button></div>
 
-      <div id="moveItemsContainer"></div>
-      <button class="btn btn-secondary btn-sm" id="addItemBtn" onclick="addMoveItemRow(); saveDraft('move');" style="margin-bottom:10px;">＋ 商品行を追加</button>
+    <label>依頼種別</label>
+    <select id="moveType" onchange="onMoveTypeChange(); saveDraft('move');">
+      <option value="倉庫移動">倉庫移動</option>
+      <option value="通常販売で出荷">通常販売で出荷</option>
+      <option value="大阪事務所在庫から発送（部品移動のみ）">大阪事務所在庫から発送（部品移動のみ）</option>
+      <option value="大阪事務所在庫から出荷（売り立て処理のみ）">大阪事務所在庫から出荷（売り立て処理のみ）</option>
+      <option value="ヘッドクリーナー在庫落とし">ヘッドクリーナー在庫落とし</option>
+    </select>
 
-      <label>生成されたLINEテキスト</label>
-      <div class="preview-box" id="movePreview"></div>
-      <button class="btn btn-success" id="moveSubmitBtn" style="margin-top:8px;" onclick="submitWarehouseTransfer()">📋 文章を作成してコピペ & 部品移動をセット</button>
-    </div>
-  </div>
-
-  <!-- タブ3: 作業報告 -->
-  <div id="tab-report" class="tab-content">
-    <div class="panel">
-      <div class="section-title">
-        <span>📝 作業報告フォーム</span>
-        <button class="btn btn-secondary btn-sm" onclick="resetForm('report')">🔄 入力リセット</button>
-      </div>
-
-      <button class="btn btn-warning" style="margin-bottom:12px; font-weight:bold;" onclick="openMoveModalForReport()">🚚 移動手配済みリスト・直送部品の確認 & 紐づけ</button>
-
-      <div id="reportUnprocessedContainer" style="margin-bottom: 12px; display:none;">
-        <div style="background:#fff3cd; border:1px solid #ffeeba; padding:10px; border-radius:8px;">
-          <b style="color:#856404;">⚠️ 未処理の移動部品があります（※自動入力された部品のみ使用対象の選択肢に表示されます）</b>
-          <div id="reportUnprocessedList" style="margin-top:6px;"></div>
-        </div>
-      </div>
-
-      <div class="grid-2col">
-        <div>
-          <label>処理日</label>
-          <input type="date" id="repDate" onchange="saveDraft('report')">
-        </div>
-        <div>
-          <label>報告者</label>
-          <select id="repReporter" onchange="onReporterChange(); saveDraft('report');">
-            <option value="平田" selected>平田</option>
-            <option value="山本">山本</option>
-            <option value="向井">向井</option>
-            <option value="河原">河原</option>
-            <option value="井阪">井阪</option>
-            <option value="松井色素">松井色素</option>
-          </select>
-        </div>
-      </div>
-
-      <label>同行メンバー (複数選択可)</label>
-      <div id="repCompanions" class="checkbox-group">
-        <label class="checkbox-label"><input type="checkbox" value="平田" onchange="onCompanionChange(); saveDraft('report');"> 平田</label>
-        <label class="checkbox-label"><input type="checkbox" value="山本" onchange="onCompanionChange(); saveDraft('report');"> 山本</label>
-        <label class="checkbox-label"><input type="checkbox" value="向井" onchange="onCompanionChange(); saveDraft('report');"> 向井</label>
-        <label class="checkbox-label"><input type="checkbox" value="河原" onchange="onCompanionChange(); saveDraft('report');"> 河原</label>
-        <label class="checkbox-label"><input type="checkbox" value="井阪" onchange="onCompanionChange(); saveDraft('report');"> 井阪</label>
-        <label class="checkbox-label"><input type="checkbox" value="松井色素" onchange="onCompanionChange(); saveDraft('report');"> 松井色素</label>
-      </div>
-
-      <label>顧客名</label>
-      <input type="text" id="repCustomer" placeholder="顧客名を入力" oninput="generateReportText(); saveDraft('report');">
-
-      <div id="machineSectionsContainer"></div>
-      <button class="btn btn-secondary btn-sm" onclick="addMachineSection(); saveDraft('report');" style="margin-bottom:10px;">＋ 別の機器の作業を追加</button>
-
-      <label>LINE報告プレビュー</label>
-      <div class="preview-box" id="reportPreview"></div>
-      <button class="btn btn-success" style="margin-top:8px;" onclick="copyReportText()">📋 文章を作成してコピペ & ログ保存</button>
-    </div>
-  </div>
-
-  <!-- タブ4: 個人在庫（奉行在庫・差異列削除済み） -->
-  <div id="tab-stock" class="tab-content">
-    <div class="panel">
-      <div class="section-title">
-        <span>👤 個人・拠点別在庫一覧</span>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-danger btn-sm" onclick="openDiffModal()">⚠️ 個別差異修正</button>
-          <button class="btn btn-secondary btn-sm" onclick="downloadInventoryCSV()">📥 現在庫CSVダウンロード</button>
-        </div>
-      </div>
-      <input type="text" id="stockSearchInput" placeholder="🔍 品番または品名で在庫を絞り込み..." oninput="renderStockTable()">
-      <div style="overflow-x: auto; max-height: 400px;">
-        <table id="stockTable">
-          <thead>
-            <tr id="stockTableHeaderRow">
-              <th>品番</th>
-              <th>品名</th>
-              <th>大阪</th>
-              <th>平田</th>
-              <th>山本</th>
-              <th>向井</th>
-              <th>井阪</th>
-              <th>河原</th>
-              <th>松井</th>
-              <th>合計</th>
-            </tr>
-          </thead>
-          <tbody id="stockTableBody">
-            <tr><td colspan="10" style="text-align:center;">スプレッドシートから同期中...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- タブ5: 棚卸 -->
-  <div id="tab-inventory" class="tab-content">
-    <div class="panel" style="background:#eef4fd; border:1px solid #b8daff;">
-      <div class="section-title" style="color:#004085;">
-        <span>📋 月1回 棚卸・個人在庫報告</span>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzQy_WvD.../exec";
-
-    let allPartsMaster = [];
-    let allStockData = [];
-    let pendingTransfers = [];
-    let activeAssignedTransfers = []; // 作業報告に自動入力された有効な移動部品リスト
-
-    // --- 1. 倉庫移動依頼の送信重複防止 ---
-    async function submitWarehouseTransfer() {
-      const submitBtn = document.getElementById('moveSubmitBtn');
-      if (submitBtn.disabled) return;
-
-      try {
-        submitBtn.disabled = true;
-        submitBtn.innerText = '送信中...';
-
-        const formData = gatherMoveFormData();
-        if (!formData) {
-          submitBtn.disabled = false;
-          submitBtn.innerText = '📋 文章を作成してコピペ & 部品移動をセット';
-          return;
-        }
-
-        const response = await fetch(GAS_API_URL, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'addTransfer', data: formData })
-        });
-        const result = await response.json();
-
-        if (result.success) {
-          alert('倉庫移動依頼を送信し、手配済リストに登録しました。');
-          resetForm('move');
-          if (typeof loadPendingTransfers === 'function') await loadPendingTransfers();
-        } else {
-          alert('送信エラー: ' + (result.message || '不明なエラー'));
-        }
-      } catch (e) {
-        console.error(e);
-        alert('通信エラーが発生しました。');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerText = '📋 文章を作成してコピペ & 部品移動をセット';
-      }
-    }
-
-    // --- 2 & 3. 作業報告の自動入力・紐づけ・厳格な数量バリデーション ---
-    function applyTransferToReport(transferId) {
-      if (typeof pendingTransfers === 'undefined') return;
-      const targetIndex = pendingTransfers.findIndex(item => item.id === transferId);
-      if (targetIndex === -1) return;
-
-      const target = pendingTransfers[targetIndex];
-      
-      // 自動入力されたデータを作業報告用の割り当てリストに登録
-      activeAssignedTransfers.push(target);
-
-      // 作業報告フォームへの反映処理
-      populateReportFieldsFromTransfer(target);
-
-      // 手配済リストから除外
-      pendingTransfers.splice(targetIndex, 1);
-      
-      if (typeof renderPendingTransfersList === 'function') renderPendingTransfersList();
-      if (typeof renderReportUnprocessedList === 'function') renderReportUnprocessedList();
-      
-      alert('未処理移動データを自動入力し、この作業報告の紐づけ対象としてセットしました。');
-    }
-
-    // 作業報告送信前の数量チェック（移動数量 ＝ 使用数量 ＋ 個人在庫移動数量 のバリデーション）
-    function validateTransferQuantitiesBeforeSubmit() {
-      for (const t of activeAssignedTransfers) {
-        const totalMovedQty = t.quantity || 0;
-        const usedQty = getUsedQtyForTransfer(t.id);
-        const personalStockQty = getPersonalStockQtyForTransfer(t.id);
-
-        if (usedQty + personalStockQty !== totalMovedQty) {
-          alert(`エラー: 部品「${t.partName}」の移動数量（${totalMovedQty}個）に対し、「使用数量（${usedQty}個）＋ 個人在庫移動数量（${personalStockQty}個）」の合計が一致しません。数を確認してください。`);
-          return false;
-        }
-      }
-      return true;
-    }
-
-    // --- 4. 作業報告の引き落とし先選択リスト：自動入力されたものだけを表示する制御 ---
-    function updateSourceDropdownForPart(selectElement, assignedTransferId) {
-      // デフォルトの基本拠点・個人在庫リストを構築
-      selectElement.innerHTML = `
-        <option value="大阪事務所">大阪事務所</option>
-        <option value="客先在庫(購入済)">客先在庫(購入済)</option>
+    <div id="moveSourceSection" style="display:none;">
+      <label>減算元・持出元 <span style="color:red;">*必須</span></label>
+      <select id="moveSourceUser" onchange="generateMoveText(); saveDraft('move');">
+        <option value="大阪事務所" selected>大阪事務所</option>
         <optgroup label="個人在庫">
-          <option value="平田">平田</option>
-          <option value="山本">山本</option>
-          <option value="向井">向井</option>
-          <option value="井阪">井阪</option>
-          <option value="河原">河原</option>
-          <option value="松井色素">松井色素</option>
+          <option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option>
         </optgroup>
-      `;
+      </select>
+    </div>
 
-      // 「この内容で作業報告に自動入力」を押して紐づけられた移動部品がある場合のみ選択肢に追加
-      if (assignedTransferId && typeof activeAssignedTransfers !== 'undefined') {
-        const matchedTransfer = activeAssignedTransfers.find(t => t.id === assignedTransferId);
-        if (matchedTransfer && matchedTransfer.items) {
-          const optgroup = document.createElement('optgroup');
-          optgroup.label = "🚚 紐づいた移動中部品";
-          
-          matchedTransfer.items.forEach(item => {
-            const option = document.createElement('option');
-            option.value = `移動中部品_${matchedTransfer.id}_${item.partId}`;
-            option.textContent = `[${matchedTransfer.customer}] ${item.partId} ${item.partName} (手配数:${item.quantity})`;
-            optgroup.appendChild(option);
-          });
-          selectElement.appendChild(optgroup);
-          
-          // 自動でその移動中部品を選択状態にする
-          selectElement.value = `移動中部品_${matchedTransfer.id}_${matchedTransfer.items[0].partId}`;
-        }
-      }
-    }
+    <label>商品・数量（検索対応）</label>
+    <div id="moveItemsContainer"></div>
+    <button class="btn btn-secondary btn-sm" id="addItemBtn" onclick="addMoveItemRow(); saveDraft('move');" style="margin-bottom:10px;">＋ 商品行を追加</button>
 
-    // --- 5. LINEテキスト生成時：「(移動中部品より使用)」を表示させない処理 ---
-    function generateReportText() {
-      const date = document.getElementById('repDate')?.value || '';
-      const reporter = document.getElementById('repReporter')?.value || '';
-      
-      let text = `${date} 作業報告\n`;
-      text += `報告者: ${reporter}\n`;
-      
-      const companionCheckboxes = document.querySelectorAll('#repCompanions input[type="checkbox"]:checked');
-      if (companionCheckboxes.length > 0) {
-        const companions = Array.from(companionCheckboxes).map(cb => cb.value).join('、');
-        text += `同行者: ${companions}\n`;
-      }
-      
-      const customer = document.getElementById('repCustomer')?.value || '';
-      text += `顧客名: ${customer}\n\n`;
+    <div id="receiverSection">
+      <label>受取責任者 <span style="color:red;">*必須</span></label>
+      <select id="moveReceiver" onchange="generateMoveText(); saveDraft('move');">
+        <option value="" disabled selected>選択してください</option>
+        <option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option>
+      </select>
+    </div>
 
-      const machineSections = document.querySelectorAll('.machine-section');
-      machineSections.forEach((section, index) => {
-        const machineType = section.querySelector('.machine-type')?.value || '';
-        const machineName = section.querySelector('.machine-name')?.value || '';
-        
-        text += `【${index + 1}】${machineType} (${machineName})\n`;
-        
-        const partRows = section.querySelectorAll('.part-row');
-        partRows.forEach(row => {
-          const partName = row.querySelector('.part-name-input']?.value || '';
-          const partQty = row.querySelector('.part-qty-input']?.value || '1';
-          
-          if (partName) {
-            // 余計な修飾語（(移動中部品より使用)など）を一切含めず、すっきりと出力
-            text += `- 使用部品: ${partName} × ${partQty}\n`;
-          }
-        });
-        
-        text += '\n';
-      });
+    <label>出荷日</label>
+    <div class="grid-2col">
+      <select id="moveShippingDate" onchange="toggleCustomDate('moveShippingDate','moveShippingCustom'); saveDraft('move');"><option value="本日">本日</option><option value="日付指定">日付指定</option></select>
+      <input type="date" id="moveShippingCustom" style="display:none;" onchange="generateMoveText(); saveDraft('move');">
+    </div>
 
-      const previewBox = document.getElementById('reportPreview');
-      if (previewBox) {
-        previewBox.textContent = text;
-      }
-      
-      return text;
-    }
+    <label>到着希望</label>
+    <div class="grid-2col">
+      <select id="moveArrivalDate" onchange="toggleCustomDate('moveArrivalDate','moveArrivalCustom'); saveDraft('move');"><option value="明日AM">明日AM</option><option value="日付指定">日付指定</option></select>
+      <input type="date" id="moveArrivalCustom" style="display:none;" onchange="generateMoveText(); saveDraft('move');">
+    </div>
+    <div id="dateErrorMsg" class="error-msg">⚠️ 到着希望日は出荷日以降の日付を指定してください。</div>
 
-    // --- 6. 個人在庫タブ：奉行在庫・差異列を除外したテーブル描画 ---
-    function renderStockTable() {
-      const tbody = document.getElementById('stockTableBody');
-      if (!tbody) return;
+    <div id="destSection">
+      <label>送り先 <span id="destRequiredMark" style="color:red;display:none;">*必須</span></label>
+      <select id="moveDestType" onchange="updateMoveDest(); saveDraft('move');">
+        <option value="大阪事務所">大阪事務所</option><option value="松井色素">松井色素</option><option value="自由記述">お客様名（自由記述）</option>
+      </select>
+      <input type="text" id="moveDestCustom" placeholder="お客様名を入力 (必須)" style="display:none;" oninput="generateMoveText(); saveDraft('move');">
+    </div>
 
-      const searchQuery = (document.getElementById('stockSearchInput')?.value || '').toLowerCase();
+    <label style="display:flex;align-items:center;gap:6px;margin:8px 0;"><input type="checkbox" id="moveYashiroToggle" style="width:auto;margin:0;" onchange="generateMoveText(); saveDraft('move');"> 八代さんへ連絡済</label>
 
-      const validStockData = allStockData.filter(item => {
-        const loc = (item.location || '').trim();
-        return loc !== '奉行' && loc !== '奉行在庫';
-      });
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;background:#edf2f7;padding:8px;border-radius:6px;">
+      <label style="margin:0;font-size:.85rem;">備考欄を追加する</label>
+      <input type="checkbox" id="remarksToggle" style="width:auto;margin:0;transform:scale(1.3);" onchange="toggleRemarksBox(); saveDraft('move');">
+    </div>
+    <div id="remarksBox" style="display:none;"><textarea id="moveRemarks" placeholder="備考があれば入力" oninput="generateMoveText(); saveDraft('move');"></textarea></div>
 
-      tbody.innerHTML = '';
-      if (validStockData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;">在庫データがありません</td></tr>`;
+    <label>生成されたLINEテキスト</label>
+    <div class="preview-box" id="movePreview"></div>
+    <button class="btn btn-success" id="moveSubmitBtn" style="margin-top:8px;" onclick="copyMoveTextAndSet()">📋 文章を作成してコピペ & 部品移動をセット</button>
+
+    <div style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:12px;text-align:center;">
+      <a href="https://tdc-artjet-stock-mgt.web.app/" target="_blank" class="btn btn-secondary">🔗 TDC現在庫ページ</a>
+    </div>
+  </div>
+</div>
+
+<!-- タブ3: 作業報告 -->
+<div id="tab-report" class="tab-content">
+  <div class="panel">
+    <div class="section-title"><span>📝 作業報告フォーム</span><button class="btn btn-secondary btn-sm" onclick="resetForm('report')">🔄 入力リセット</button></div>
+
+    <button class="btn btn-warning" style="margin-bottom:12px;font-weight:bold;" onclick="openMoveModalForReport()">🚚 移動手配済みリスト・直送部品の確認 & 紐づけ</button>
+
+    <div id="reportUnprocessedContainer" style="margin-bottom:12px;display:none;">
+      <div style="background:#fff3cd;border:1px solid #ffeeba;padding:10px;border-radius:8px;">
+        <b style="color:#856404;">⚠️ 未処理の移動部品があります</b>
+        <div style="font-size:.78rem;color:#856404;">※「この内容で作業報告に自動入力」を押した手配だけが、使用部品の持出元に表示されます。</div>
+        <div id="reportUnprocessedList" style="margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="grid-2col">
+      <div><label>処理日</label><input type="date" id="repDate" onchange="saveDraft('report')"></div>
+      <div><label>報告者</label>
+        <select id="repReporter" onchange="onReporterChange(); saveDraft('report');">
+          <option value="平田" selected>平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="河原">河原</option><option value="井阪">井阪</option><option value="松井色素">松井色素</option>
+        </select>
+      </div>
+    </div>
+
+    <label>同行メンバー (複数選択可)</label>
+    <div id="repCompanions" class="checkbox-group">
+      <label class="checkbox-label"><input type="checkbox" value="平田" onchange="generateReportText(); saveDraft('report');"> 平田</label>
+      <label class="checkbox-label"><input type="checkbox" value="山本" onchange="generateReportText(); saveDraft('report');"> 山本</label>
+      <label class="checkbox-label"><input type="checkbox" value="向井" onchange="generateReportText(); saveDraft('report');"> 向井</label>
+      <label class="checkbox-label"><input type="checkbox" value="河原" onchange="generateReportText(); saveDraft('report');"> 河原</label>
+      <label class="checkbox-label"><input type="checkbox" value="井阪" onchange="generateReportText(); saveDraft('report');"> 井阪</label>
+      <label class="checkbox-label"><input type="checkbox" value="松井色素" onchange="generateReportText(); saveDraft('report');"> 松井色素</label>
+    </div>
+
+    <label>顧客名</label>
+    <input type="text" id="repCustomer" placeholder="顧客名を入力" oninput="generateReportText(); saveDraft('report');">
+
+    <div id="machineSectionsContainer"></div>
+    <button class="btn btn-secondary btn-sm" onclick="addMachineSection(); saveDraft('report');" style="margin-bottom:10px;">＋ 別の機器の作業を追加</button>
+
+    <label>全体の備考・連絡事項</label>
+    <textarea id="repOverallRemarks" placeholder="全体の備考を入力" oninput="generateReportText(); saveDraft('report');"></textarea>
+
+    <label>LINE報告プレビュー</label>
+    <div class="preview-box" id="reportPreview"></div>
+    <button class="btn btn-success" id="reportSubmitBtn" style="margin-top:8px;" onclick="copyReportText()">📋 文章を作成してコピペ & ログ保存</button>
+  </div>
+</div>
+
+<!-- タブ4: 個人在庫(奉行在庫・差異列は削除済み) -->
+<div id="tab-stock" class="tab-content">
+  <div id="minusStockAlertPanel" style="display:none;background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;padding:10px;border-radius:8px;margin-bottom:12px;font-weight:bold;">
+    ⚠️ マイナス在庫が発生している部品があります。在庫数を確認の上、必要に応じて差異修正を行ってください。
+  </div>
+
+  <div class="panel" id="tempCustomerStockPanel" style="display:none;background:#e8f4f8;border:1px solid #b8daff;">
+    <div class="section-title" style="color:#004085;"><span>📦 客先仮倉庫（移動中・客先にある部品。棚卸では大阪拠点の在庫に算入）</span></div>
+    <div id="tempCustomerStockList" style="max-height:200px;overflow-y:auto;"></div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">
+      <span>👤 個人・拠点別在庫一覧 <span style="font-size:.75rem;color:#007bff;font-weight:normal;">(💡 部品名・品番をタップすると移動ポップアップが開きます)</span></span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-danger btn-sm" onclick="openDiffModal()">⚠️ 個別差異修正</button>
+        <button class="btn btn-secondary btn-sm" onclick="downloadInventoryCSV()">📥 現在庫CSVダウンロード</button>
+      </div>
+    </div>
+    <input type="text" id="stockSearchInput" placeholder="🔍 品番または品名で在庫を絞り込み..." oninput="renderStockTable()">
+    <div style="overflow-x:auto;max-height:400px;">
+      <table id="stockTable">
+        <thead><tr id="stockTableHeaderRow"><th>品番</th><th>品名</th><th>大阪</th><th>平田</th><th>山本</th><th>向井</th><th>井阪</th><th>河原</th><th>松井</th><th>合計</th></tr></thead>
+        <tbody id="stockTableBody"><tr><td colspan="10" style="text-align:center;">スプレッドシートから同期中...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="stockUnprocessedPanel" style="display:none;">
+    <div class="section-title"><span>⚠️ 未処理の移動リスト（大阪事務所・松井色素宛の入荷・在庫追加処理）</span></div>
+    <div id="stockUnprocessedList" style="max-height:250px;overflow-y:auto;"></div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title"><span>📋 差異修正履歴ログ</span></div>
+    <div id="diffLogContainer" style="max-height:200px;overflow-y:auto;font-size:.85rem;color:#555;">まだ修正履歴はありません。</div>
+  </div>
+</div>
+
+<!-- タブ5: 棚卸 -->
+<div id="tab-inventory" class="tab-content">
+  <div class="panel" style="background:#eef4fd;border:1px solid #b8daff;">
+    <div class="section-title" style="color:#004085;"><span>📋 棚卸</span><button class="btn btn-warning btn-sm" onclick="startInventory()">今月の棚卸を行う</button></div>
+    <div id="invSessionInfo" style="font-size:.85rem;margin-bottom:8px;"></div>
+    <div id="invLamps" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+    <p style="font-size:.78rem;color:#555;margin-top:8px;">各自の入力は全員の端末で共有されます。在庫をお持ちでない方の入力は不要です。</p>
+  </div>
+
+  <div class="panel" style="background:#f1f8ff;border:1px solid #c8e1ff;">
+    <div class="section-title" style="color:#003366;"><span>📊 奉行在庫の読み込み・集計</span></div>
+    <input type="file" id="bugyoFile" accept=".xlsx,.xls,.csv" onchange="loadBugyoFile(this)">
+    <div id="bugyoStatus" style="font-size:.82rem;color:#28a745;font-weight:bold;margin-bottom:8px;"></div>
+    <button class="btn btn-success" onclick="runAggregate()">集計する</button>
+  </div>
+
+  <div class="panel" id="invResultPanel" style="display:none;">
+    <div class="section-title"><span>📈 集計結果</span></div>
+    <div id="invResultSummary" style="font-size:.88rem;margin-bottom:8px;"></div>
+    <div style="overflow-x:auto;max-height:320px;margin-bottom:10px;">
+      <table><thead><tr><th>品番</th><th>品名</th><th>奉行</th><th>システム</th><th>実在庫</th><th>①奉行−実</th><th>②システム−実</th></tr></thead><tbody id="invResultBody"></tbody></table>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn btn-success" style="flex:1;" onclick="downloadInvExcel(1)">📥 ① 奉行基準のExcel</button>
+      <button class="btn btn-success" style="flex:1;background:#17a2b8;" onclick="downloadInvExcel(2)">📥 ② システム基準のExcel</button>
+    </div>
+    <div style="border-top:1px solid var(--border-color);padding-top:10px;margin-bottom:10px;">
+      <label>実施者（差異修正ログに記録されます）</label>
+      <select id="invEditor"><option value="" disabled selected>選択してください</option><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option></select>
+      <button class="btn btn-danger" onclick="applyInvAdjust()">⚠️ システム在庫を実在庫に合わせる（差異修正ログ付き）</button>
+    </div>
+    <button class="btn btn-secondary" onclick="closeInventory()">✅ 棚卸を完了して履歴に保存</button>
+  </div>
+
+  <div class="panel">
+    <div class="section-title"><span>🗂 棚卸履歴</span></div>
+    <div id="invHistory" style="max-height:260px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- ===== モーダル類 ===== -->
+<datalist id="partsDatalist"></datalist>
+
+<!-- 棚卸入力 -->
+<div id="invModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1300;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:12px;width:94%;max-width:540px;max-height:90vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--border-color);padding-bottom:6px;margin-bottom:8px;"><b id="invModalTitle" style="color:#004085;"></b><button class="btn btn-secondary btn-sm" onclick="closeInvModal()">✕ 閉じる</button></div>
+    <p style="font-size:.8rem;color:#555;margin:0 0 6px;">棚にある実数を入力してください（無い場合は 0）。システム上の数量は表示していません。</p>
+    <div id="invModalRows" style="overflow-y:auto;flex:1;"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;"><input type="text" id="invAddPart" list="partsDatalist" placeholder="リスト外の部品を追加（品番・品名）" style="flex:1;margin:0;"><button class="btn btn-secondary btn-sm" onclick="invAddFromInput()">追加</button></div>
+    <textarea id="invRemarks" rows="2" placeholder="備考・特記事項" style="margin-top:8px;"></textarea>
+    <div style="display:flex;gap:8px;"><button class="btn btn-success" style="flex:2;" onclick="submitInvReport()">📤 保存して完了にする</button><button class="btn btn-secondary" style="flex:1;" onclick="closeInvModal()">キャンセル</button></div>
+  </div>
+</div>
+
+<!-- 部品タップ時の在庫移動 -->
+<div id="partModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1250;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:12px;width:92%;max-width:460px;box-shadow:0 6px 18px rgba(0,0,0,.25);">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--border-color);padding-bottom:6px;margin-bottom:10px;"><b id="partModalTitle" style="font-size:.95rem;color:#333;">部品名</b><button class="btn btn-secondary btn-sm" onclick="closePartModal()">✕ 閉じる</button></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;" id="partModalTiles"></div>
+    <div style="background:#e9ecef;padding:6px 10px;border-radius:6px;margin-bottom:10px;font-size:.85rem;font-weight:bold;color:var(--accent-color);text-align:center;">⇄ 在庫の拠点間・個人間移動</div>
+    <div class="grid-2col">
+      <div><label>移動元（出）</label><select id="modalSourceUser"><option value="大阪事務所">大阪事務所</option><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option></select></div>
+      <div><label>移動先（入）</label><select id="modalDestUser"><option value="大阪事務所">大阪事務所</option><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option></select></div>
+    </div>
+    <label>数量</label><input type="number" id="modalMoveQty" min="1" value="1" placeholder="数量を入力">
+    <button class="btn btn-success" style="margin-top:4px;" onclick="executeStockMoveFromModal()">移動を実行</button>
+  </div>
+</div>
+
+<!-- マイナス在庫の確認 -->
+<div id="minusConfirmModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1200;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:90%;max-width:420px;">
+    <div class="section-title" style="color:#d9534f;"><span>⚠️ 在庫不足（マイナス発生）の警告</span></div>
+    <div id="minusConfirmList" style="font-size:.85rem;color:#333;margin-bottom:12px;max-height:200px;overflow-y:auto;background:#fff3cd;padding:8px;border-radius:6px;border:1px solid #ffeeba;"></div>
+    <p style="font-size:.85rem;color:#555;margin-bottom:12px;">指定された持出元の所有在庫数を超えています。このままマイナス在庫として記録を続行しますか？</p>
+    <div style="display:flex;gap:8px;"><button class="btn btn-danger" onclick="confirmMinusAndProceed()">マイナス在庫で強行する</button><button class="btn btn-secondary" onclick="closeMinusConfirmModal()">戻って修正する</button></div>
+  </div>
+</div>
+
+<!-- 初期不良の客先在庫補填 -->
+<div id="defectReplenishModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1200;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:90%;max-width:420px;">
+    <div class="section-title" style="color:#f0ad4e;"><span>⚠️ 初期不良：客先在庫からの使用</span></div>
+    <p style="font-size:.85rem;color:#333;margin-bottom:12px;">初期不良において「客先在庫(購入済)」が選択されています。誰かの個人・拠点在庫から数量を補填（減算）しますか？</p>
+    <div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-success" style="flex:1;" onclick="onDefectReplenishYes()">はい（在庫から減算する）</button><button class="btn btn-secondary" style="flex:1;" onclick="onDefectReplenishNo()">いいえ（補填しない）</button></div>
+    <div id="defectReplenishSubForm" style="display:none;border-top:1px solid var(--border-color);padding-top:8px;">
+      <label>補填元の在庫選択</label>
+      <select id="defectReplenishUser"><option value="大阪事務所">大阪事務所</option><optgroup label="個人在庫"><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option></optgroup></select>
+      <label>補填数（減算数）</label><input type="number" id="defectReplenishQty" min="1" value="1">
+      <button class="btn btn-success" style="margin-top:6px;" onclick="confirmDefectReplenishAndProceed()">確定して処理を進める</button>
+    </div>
+  </div>
+</div>
+
+<!-- 移動手配済みリストの確認 -->
+<div id="moveSelectModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1100;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:90%;max-width:450px;">
+    <div class="section-title"><span>🚚 移動手配済みリスト・直送部品の確認</span></div>
+    <div id="moveSelectModalList" style="max-height:300px;overflow-y:auto;margin-bottom:10px;"></div>
+    <button class="btn btn-secondary" onclick="closeMoveSelectModal()">閉じる</button>
+  </div>
+</div>
+
+<!-- 入荷部品の分配加算 -->
+<div id="stockDistributeModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1100;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:90%;max-width:500px;">
+    <div class="section-title"><span>📦 入荷部品の分配加算設定</span></div>
+    <div id="stockDistributeFormContainer" style="max-height:350px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;"><button class="btn btn-success" onclick="submitStockDistribution()">確定して在庫に加算</button><button class="btn btn-secondary" onclick="closeStockDistributeModal()">キャンセル</button></div>
+  </div>
+</div>
+
+<!-- 未使用部品の個人在庫への編入 -->
+<div id="unusedModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1100;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:92%;max-width:480px;max-height:90vh;display:flex;flex-direction:column;">
+    <div class="section-title"><span>📦 未使用部品の個人在庫への編入（報告の保存前に確定）</span></div>
+    <p style="font-size:.82rem;color:#555;margin-bottom:8px;">使われずに余った分を、誰の個人在庫にいくつ加算するか設定してください（複数人への分配も可）。<b>分配の合計は、未使用数とぴったり一致させてください。</b></p>
+    <div id="unusedItemsFormContainer" style="overflow-y:auto;flex:1;margin-bottom:10px;padding-right:4px;"></div>
+    <div style="display:flex;gap:8px;border-top:1px solid var(--border-color);padding-top:10px;"><button class="btn btn-success" style="flex:2;" onclick="submitUnusedItemsAllocation()">確定して報告を保存</button><button class="btn btn-secondary" style="flex:1;" onclick="closeUnusedModal()">戻って修正</button></div>
+  </div>
+</div>
+
+<!-- 個別差異修正 -->
+<div id="diffModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:#fff;padding:16px;border-radius:10px;width:90%;max-width:400px;">
+    <div class="section-title"><span>⚠️ 在庫差異 修正入力</span></div>
+    <label>編集者 <span style="color:red;">*必須</span></label>
+    <select id="diffEditor"><option value="" disabled selected>選択してください</option><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="河原">河原</option><option value="井阪">井阪</option><option value="松井色素">松井色素</option></select>
+    <label>数量を変更したい人 <span style="color:red;">*必須</span></label>
+    <select id="diffTargetUser"><option value="" disabled selected>選択してください</option><option value="大阪事務所">大阪事務所</option><option value="平田">平田</option><option value="山本">山本</option><option value="向井">向井</option><option value="井阪">井阪</option><option value="河原">河原</option><option value="松井色素">松井色素</option></select>
+    <label>部品 (品番 品名) <span style="color:red;">*必須</span></label>
+    <div class="part-search-container"><input type="text" id="diffPartSearch" placeholder="🔍 品番・品名で検索..." oninput="filterDiffPartDropdown(this)" onfocus="showDiffPartDropdown(this)"><div class="part-dropdown-list" id="diffPartDropdownList"></div></div>
+    <label>数量増減 <span style="color:red;">*必須</span></label>
+    <select id="diffQtySelect" onchange="checkDiffQtyCustom(this)">
+      <option value="custom_top">自由入力（数値指定）...</option>
+      <option value="+10">+10</option><option value="+9">+9</option><option value="+8">+8</option><option value="+7">+7</option><option value="+6">+6</option><option value="+5">+5</option><option value="+4">+4</option><option value="+3">+3</option><option value="+2">+2</option><option value="+1">+1</option>
+      <option value="0" selected>0</option>
+      <option value="-1">-1</option><option value="-2">-2</option><option value="-3">-3</option><option value="-4">-4</option><option value="-5">-5</option><option value="-6">-6</option><option value="-7">-7</option><option value="-8">-8</option><option value="-9">-9</option><option value="-10">-10</option>
+      <option value="custom_bottom">自由入力（数値指定）...</option>
+    </select>
+    <input type="number" id="diffQtyCustomInput" placeholder="例: +15 または -20" style="display:none;">
+    <label>理由 <span style="color:red;">*必須</span></label>
+    <textarea id="diffReason" placeholder="差異が発生した理由を入力"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-success" onclick="submitDiffCorrection()">保存・ログ記録</button><button class="btn btn-secondary" onclick="closeDiffModal()">キャンセル</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+// ============================================================
+// 第3部: 共通部品・データ取得・棚マップ
+// ============================================================
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbx0xHS5f9H-iZLLTGobrMp59dF5JUZtL6BcNHwVMIiY9gSMS75d3ZoZzsHcFfGhpP9u/exec";
+
+const ALL_TARGETS = ['大阪事務所', '平田', '山本', '向井', '井阪', '河原', '松井色素'];
+const PERSONS = ALL_TARGETS.filter(t => t !== '大阪事務所');
+const STOCK_KEYS = ['stock_osaka', 'stock_hirata', 'stock_yamamoto', 'stock_mukai', 'stock_isaka', 'stock_kawahara', 'stock_matsui'];
+const STOCK_KEY_OF = Object.fromEntries(ALL_TARGETS.map((t, i) => [t, STOCK_KEYS[i]]));
+const MOVE_TYPE = {
+  WAREHOUSE: '倉庫移動', SALE: '通常販売で出荷', PARTS_ONLY: '大阪事務所在庫から発送（部品移動のみ）',
+  SELL_ONLY: '大阪事務所在庫から出荷（売り立て処理のみ）', HEAD_CLEANER: 'ヘッドクリーナー在庫落とし'
+};
+
+// ---- 状態 ----
+let globalPartsData = [];
+let diffLogs = [];
+let pendingMoves = [];          // status === 'pending' のみGASから届く(=客先仮倉庫)
+let inventoryState = { session: null, reports: [], history: [] };
+
+// ---- 汎用 ----
+const nz = s => String(s ?? '').normalize('NFKC').trim();   // 半角カナ→全角カナ等を統一
+const idKey = s => nz(s).toUpperCase();
+const sum = a => a.reduce((x, y) => x + y, 0);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---- JST(端末の設定に関係なく日本時間で統一) ----
+const TZ = 'Asia/Tokyo';
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+function jstYMD(d = new Date()) { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(d); }   // 2026-11-30
+function jstNowStr(d = new Date()) {                                                                           // 2026/11/30 14:05
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(d).replace(/-/g, '/');
+}
+function ymdAddDays(ymd, n) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+function ymdWeekday(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+function formatDateStr(ymd) { if (!ymd) return ''; const [, m, d] = ymd.split('-').map(Number); return `${m}月${d}日(${WD[ymdWeekday(ymd)]})`; }
+function getTomorrowStrAM() { const t = ymdAddDays(jstYMD(), 1); return `${Number(t.slice(8))}日(${WD[ymdWeekday(t)]})AM`; }
+
+// ---- ローディング(入れ子でも途中で消えない) ----
+let loadingDepth = 0;
+function showLoading(msg = 'スプレッドシートと同期中...') {
+  loadingDepth++;
+  document.getElementById('loadingMsg').innerText = msg;
+  document.getElementById('loadingOverlay').style.display = 'flex';
+}
+function hideLoading() {
+  loadingDepth = Math.max(0, loadingDepth - 1);
+  if (!loadingDepth) document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+// ---- クリップボード(iPhone等で拒否されないよう、ボタンを押した直後に呼ぶ) ----
+function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).catch(() => fallbackCopy(text)); return; }
+  } catch (e) {}
+  fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+// ---- GAS通信(書き込みはすべてPOST。長いデータでもURL長の制限に当たらない) ----
+async function postGAS(params) {
+  const res = await fetch(GAS_API_URL, { method: 'POST', body: new URLSearchParams(params) });
+  return await res.json();
+}
+// 在庫の増減をまとめて1回で反映(全部成功か全部失敗)。deltas: [{partId, user, delta}]
+async function applyDeltas(deltas) {
+  deltas = deltas.filter(d => Number(d.delta) !== 0);
+  if (!deltas.length) return true;
+  try {
+    const j = await postGAS({ action: 'batchUpdateStock', deltas: JSON.stringify(deltas) });
+    if (j.status === 'success') return true;
+    alert('⚠️ 在庫の更新に失敗しました: ' + (j.message || ''));
+  } catch (err) { console.error(err); alert('⚠️ 通信エラーで在庫を更新できませんでした。'); }
+  return false;
+}
+
+// ---- 部品・在庫の検索 ----
+function findPartByText(text) {
+  const t = String(text ?? '').trim();
+  const id = t.split(' ')[0];
+  return globalPartsData.find(p => String(p.id) === id || `${p.id} ${p.name}` === t);
+}
+function getStock(part, user) { return Number(part[STOCK_KEY_OF[user]]) || 0; }
+// 客先仮倉庫: 手配中(pending)の品目の合計 { 品番: 数量 }
+function getCustomerTempStock() {
+  const map = {};
+  pendingMoves.filter(m => m.status === 'pending').forEach(m => {
+    parseItems(m).forEach(it => { const f = findPartByText(it.part); if (f) map[f.id] = (map[f.id] || 0) + Number(it.qty); });
+  });
+  return map;
+}
+function parseItems(move) { try { return JSON.parse(move.itemsJson) || []; } catch (e) { return []; } }
+
+// 使用量が持出元の在庫を超える部品を返す。items: [{name, qty, source}]
+function checkStockShortage(items) {
+  const use = {}, list = [];
+  items.forEach(it => {
+    if (!it.source || it.source === 'TEMP__PURCHASED' || String(it.source).startsWith('MOVE__')) return;
+    const f = findPartByText(it.name); if (!f) return;
+    const k = `${it.source}____${f.id}`; use[k] = (use[k] || 0) + Number(it.qty);
+  });
+  Object.keys(use).forEach(k => {
+    const [user, id] = k.split('____'), f = globalPartsData.find(p => String(p.id) === id);
+    if (!f || !STOCK_KEY_OF[user]) return;
+    const cur = getStock(f, user);
+    if (cur < use[k]) list.push({ user, partName: `${f.id} ${f.name}`, currentStock: cur, usedQty: use[k], afterStock: cur - use[k] });
+  });
+  return list;
+}
+
+// ---- 検索の正規化(かな・カナ・全角半角のゆらぎを吸収) ----
+function normalizeSearchStr(str) {
+  return nz(str).toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+function isMatched(target, query) {
+  if (!target || !query) return false;
+  return normalizeSearchStr(target).includes(normalizeSearchStr(query));
+}
+
+// ---- タブ切替 ----
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  document.getElementById('btn-' + tabId).classList.add('active');
+  try { localStorage.setItem('active_tab', tabId); } catch (e) {}
+  if (tabId === 'stock') { renderStockTable(); renderUnprocessedLists(); renderTempCustomerStock(); renderDiffLogs(); }
+  if (tabId === 'inventory') renderInventoryTab();
+  if (tabId === 'report') { renderUnprocessedLists(); refreshReportSourceSelects(); }
+}
+
+// Enterキーで次の入力欄へ
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'submit' && e.target.type !== 'file') {
+    e.preventDefault();
+    const f = Array.from(document.querySelectorAll('input:not([type="hidden"]), select, textarea, button'));
+    const i = f.indexOf(e.target);
+    if (i > -1 && i + 1 < f.length) f[i + 1].focus();
+  }
+});
+// ドロップダウンの外側をタップしたら閉じる
+window.addEventListener('click', e => {
+  if (!e.target.closest('.part-search-container')) document.querySelectorAll('.part-dropdown-list').forEach(l => l.style.display = 'none');
+});
+
+// ---- 起動 ----
+window.addEventListener('DOMContentLoaded', async () => {
+  initMapGrid();
+  document.getElementById('repDate').value = jstYMD();
+  onMoveTypeChange();
+  onReporterChange();
+  addMachineSection();
+  let tab = 'map'; try { tab = localStorage.getItem('active_tab') || 'map'; } catch (e) {}
+  if (!document.getElementById('tab-' + tab)) tab = 'map';
+  switchTab(tab);
+  await fetchAllDataFromGAS();
+  loadDraft('move');
+  loadDraft('report');
+});
+
+// ---- データ取得 ----
+async function fetchAllDataFromGAS() {
+  showLoading('最新データを読み込み中...');
+  try {
+    const res = await fetch(GAS_API_URL + '?action=getData&_t=' + Date.now());
+    const json = await res.json();
+    if (json.status !== 'success') throw new Error(json.message || 'status');
+    globalPartsData = parseStockData(json.stock || []);
+    diffLogs = json.logs || [];
+    pendingMoves = json.pending || [];
+    inventoryState = json.inventory || inventoryState;
+    renderAll();
+    return true;
+  } catch (err) {
+    console.error('データ同期失敗:', err);
+    document.getElementById('mapPartsList').innerText = '⚠️ データを読み込めませんでした。通信状況を確認して、ページを再読み込みしてください。';
+    return false;
+  } finally { hideLoading(); }
+}
+function renderAll() {
+  handleMapSearch(); renderStockTable(); renderUnprocessedLists(); renderTempCustomerStock();
+  renderDiffLogs(); renderInventoryTab(); refreshReportSourceSelects();
+}
+function parseStockData(rows) {
+  return rows.map((o, i) => ({
+    id: String(o['id'] ?? o['品番'] ?? ('P-' + i)),
+    name: String(o['name'] ?? o['品名'] ?? '名称不明'),
+    location: String(o['location'] ?? o['棚番号'] ?? ''),
+    stock_osaka: Number(o['stock_osaka'] || o['大阪事務所在庫数'] || o['大阪'] || 0),
+    stock_hirata: Number(o['stock_hirata'] || o['平田'] || 0),
+    stock_yamamoto: Number(o['stock_yamamoto'] || o['山本'] || 0),
+    stock_mukai: Number(o['stock_mukai'] || o['向井'] || 0),
+    stock_isaka: Number(o['stock_isaka'] || o['井阪'] || 0),
+    stock_kawahara: Number(o['stock_kawahara'] || o['河原'] || 0),
+    stock_matsui: Number(o['stock_matsui'] || o['松井色素'] || o['松井'] || 0)
+  }));
+}
+
+// ---- 棚マップ ----
+function createCell(id) {
+  const d = document.createElement('div');
+  d.className = 'cell'; d.id = 'MAP-' + id; d.innerText = id;
+  d.onclick = () => { document.getElementById('mapSearchInput').value = id; handleMapSearch(); };
+  return d;
+}
+function initMapGrid() {
+  const a = document.getElementById('mapShelfA');
+  for (let r = 1; r <= 2; r++) for (let c = 1; c <= 4; c++) a.appendChild(createCell(`A-${r}-${c}`));
+  const b = document.getElementById('mapShelfB');
+  for (let r = 1; r <= 6; r++) for (let c = 1; c <= 5; c++) b.appendChild(createCell(`B-${r}-${c}`));
+  const top = document.getElementById('mapShelfCTop'), bot = document.getElementById('mapShelfCBottom');
+  top.appendChild(createCell('C-1-1')); top.appendChild(createCell('C-1-2'));
+  bot.appendChild(createCell('C-2-1')); bot.appendChild(createCell('C-2-2'));
+  const d = document.getElementById('mapShelfD');
+  for (let i = 1; i <= 3; i++) d.appendChild(createCell(`D-${i}`));
+}
+function handleMapSearch() {
+  const kw = document.getElementById('mapSearchInput').value.trim();
+  document.querySelectorAll('.cell.active').forEach(el => el.classList.remove('active'));
+  if (!kw) { renderMapList(globalPartsData); return; }     // 空欄なら全件表示(棚はハイライトしない)
+  const filtered = globalPartsData.filter(p => isMatched(p.id, kw) || isMatched(p.name, kw) || isMatched(p.location, kw));
+  renderMapList(filtered);
+  filtered.forEach(p => {
+    if (!p.location) return;
+    p.location.split(',').forEach(loc => { const c = document.getElementById('MAP-' + loc.toUpperCase().trim()); if (c) c.classList.add('active'); });
+  });
+}
+function renderMapList(items) {
+  const box = document.getElementById('mapPartsList');
+  box.innerHTML = items.length === 0 ? '<div style="padding:10px;color:#888;">該当する部品がありません</div>' : '';
+  items.forEach(p => {
+    const div = document.createElement('div');
+    div.style.cssText = 'padding:6px;border-bottom:1px solid #eee;cursor:pointer;';
+    div.innerHTML = `<b><span class="clickable-part">${esc(p.id)} ${esc(p.name)}</span></b> <span style="font-size:.75rem;color:#007bff;">(大阪:${p.stock_osaka} 平:${p.stock_hirata} 山:${p.stock_yamamoto} 向:${p.stock_mukai} 井:${p.stock_isaka} 河:${p.stock_kawahara} 松:${p.stock_matsui})</span><br><span style="font-size:.8rem;color:#666;">棚: ${esc(p.location)}</span>`;
+    div.querySelector('.clickable-part').addEventListener('click', e => { e.stopPropagation(); openPartModal(p.id); });
+    div.addEventListener('click', () => { document.getElementById('mapSearchInput').value = p.location; handleMapSearch(); });
+    box.appendChild(div);
+  });
+}
+
+// ============================================================
+// 第4部: 倉庫移動タブ・下書き
+// ============================================================
+let currentMoveId = null;       // 送信1回につき1つのID。通信失敗後に再送しても同じIDなので二重登録されない
+let moveSubmitting = false;     // 送信中の連打防止
+function getMoveId() { if (!currentMoveId) currentMoveId = 'MOVE-' + Date.now(); return currentMoveId; }
+const $v = id => document.getElementById(id).value;
+
+function moveSubmitLabel(type) {
+  return (type === MOVE_TYPE.SALE || type === MOVE_TYPE.HEAD_CLEANER) ? '📋 文章を作成してコピペ' : '📋 文章を作成してコピペ & 部品移動をセット';
+}
+
+// ---- 商品行 ----
+function addMoveItemRow(presetId = '', presetQty = '', presetText = '') {
+  const c = document.getElementById('moveItemsContainer');
+  const row = document.createElement('div');
+  row.className = 'dynamic-row';
+  let init = presetText;
+  if (!init && presetId) { const f = globalPartsData.find(p => String(p.id) === presetId); init = f ? `${f.id} ${f.name}` : presetId; }
+  const big = Number(presetQty) > 10;
+  row.innerHTML = `
+    <div class="part-search-container" style="flex:2;">
+      <input type="text" class="move-part-search" value="${esc(init)}" placeholder="🔍 品番・品名で検索..." oninput="filterMoveDropdown(this)" onfocus="showMoveDropdown(this)">
+      <div class="part-dropdown-list"></div>
+    </div>
+    <select style="flex:1;" class="move-part-qty" onchange="checkMoveQtyCustom(this)">
+      <option value="" disabled ${!presetQty ? 'selected' : ''}>数量</option>
+      ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${Number(presetQty) === n ? 'selected' : ''}>${n}</option>`).join('')}
+      <option value="custom" ${big ? 'selected' : ''}>自由入力...</option>
+    </select>
+    <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); generateMoveText(); saveDraft('move');">削除</button>`;
+  c.appendChild(row);
+  if (big) {
+    const sel = row.querySelector('.move-part-qty'), inp = document.createElement('input');
+    inp.type = 'number'; inp.min = '1'; inp.value = presetQty; inp.style.flex = '1'; inp.className = 'move-part-qty-input';
+    inp.oninput = () => { generateMoveText(); saveDraft('move'); };
+    sel.replaceWith(inp);
+  }
+  generateMoveText();
+}
+function checkMoveQtyCustom(sel) {
+  if (sel.value === 'custom') {
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.min = '1'; inp.value = ''; inp.placeholder = '数量'; inp.style.flex = '1'; inp.className = 'move-part-qty-input';
+    inp.oninput = () => { generateMoveText(); saveDraft('move'); };
+    sel.replaceWith(inp); inp.focus();
+  }
+  generateMoveText(); saveDraft('move');
+}
+function showMoveDropdown(input) { const l = input.nextElementSibling; l.style.display = 'block'; populateMoveDropdown(l, input.value.trim()); }
+function filterMoveDropdown(input) { showMoveDropdown(input); generateMoveText(); saveDraft('move'); }
+function populateMoveDropdown(listEl, kw) {
+  listEl.innerHTML = '';
+  globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw)).slice(0, 60).forEach(p => {
+    const it = document.createElement('div');
+    it.className = 'part-dropdown-item';
+    it.innerHTML = `<b>${esc(p.id)} ${esc(p.name)}</b> <span style="font-size:.75rem;color:#007bff;">(大阪:${p.stock_osaka} 平:${p.stock_hirata} 山:${p.stock_yamamoto})</span>`;
+    it.onclick = () => { listEl.previousElementSibling.value = `${p.id} ${p.name}`; listEl.style.display = 'none'; generateMoveText(); saveDraft('move'); };
+    listEl.appendChild(it);
+  });
+}
+function collectMoveItems() {
+  const map = {}, unknown = [], incomplete = [];
+  document.querySelectorAll('#moveItemsContainer .dynamic-row').forEach(row => {
+    const text = row.querySelector('.move-part-search').value.trim();
+    const q = row.querySelector('.move-part-qty') || row.querySelector('.move-part-qty-input');
+    const qty = q ? Number(q.value) : 0;
+    if (!text) return;
+    if (!(qty > 0)) { incomplete.push(text); return; }
+    const f = findPartByText(text), key = f ? `${f.id} ${f.name}` : text;
+    if (!f) unknown.push(text);
+    map[key] = (map[key] || 0) + qty;
+  });
+  return { items: Object.keys(map).map(k => ({ part: k, qty: map[k] })), unknown, incomplete };
+}
+
+// ---- 日付 ----
+function toggleCustomDate(selectId, inputId) {
+  document.getElementById(inputId).style.display = $v(selectId) === '日付指定' ? 'block' : 'none';
+  generateMoveText();
+}
+function getEffectiveShippingDate() { const v = $v('moveShippingCustom'); return ($v('moveShippingDate') === '日付指定' && v) ? v : jstYMD(); }
+function getEffectiveArrivalDate() { const v = $v('moveArrivalCustom'); return ($v('moveArrivalDate') === '日付指定' && v) ? v : ymdAddDays(jstYMD(), 1); }
+
+// ---- 種別・送り先 ----
+function onMoveTypeChange() {
+  const type = $v('moveType'), dest = document.getElementById('moveDestType'), box = document.getElementById('moveItemsContainer');
+  document.getElementById('receiverSection').style.display = (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) ? 'block' : 'none';
+  document.getElementById('moveSourceSection').style.display = (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY) ? 'block' : 'none';
+  if (type === MOVE_TYPE.HEAD_CLEANER) {
+    box.innerHTML = ''; addMoveItemRow('AJ-4233', 10); document.getElementById('addItemBtn').style.display = 'none';
+  } else {
+    document.getElementById('addItemBtn').style.display = 'block';
+    if (!box.children.length) addMoveItemRow();
+  }
+  if (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY) {
+    dest.innerHTML = '<option value="自由記述">お客様名（自由記述）</option>'; dest.value = '自由記述';
+  } else if (type === MOVE_TYPE.SALE) {
+    dest.innerHTML = '<option value="自由記述" selected>お客様名（自由記述）</option><option value="松井色素">松井色素</option>';
+  } else {
+    dest.innerHTML = '<option value="大阪事務所">大阪事務所</option><option value="松井色素">松井色素</option><option value="自由記述">お客様名（自由記述）</option>';
+  }
+  document.getElementById('moveSubmitBtn').innerText = moveSubmitLabel(type);
+  updateMoveDest();
+}
+function updateMoveDest() {
+  const t = $v('moveDestType'), custom = t === '自由記述';
+  document.getElementById('moveDestCustom').style.display = custom ? 'block' : 'none';
+  document.getElementById('destRequiredMark').style.display = custom ? 'inline' : 'none';
+  generateMoveText();
+}
+function toggleRemarksBox() {
+  document.getElementById('remarksBox').style.display = document.getElementById('remarksToggle').checked ? 'block' : 'none';
+  generateMoveText();
+}
+
+// ---- LINE文章 ----
+function generateMoveText() {
+  const type = $v('moveType');
+  document.getElementById('dateErrorMsg').style.display = getEffectiveArrivalDate() < getEffectiveShippingDate() ? 'block' : 'none';
+
+  const list = [];
+  document.querySelectorAll('#moveItemsContainer .dynamic-row').forEach(row => {
+    const name = row.querySelector('.move-part-search').value.trim();
+    const q = row.querySelector('.move-part-qty') || row.querySelector('.move-part-qty-input');
+    if (name) list.push({ id: name.split(' ')[0] || '', text: `・${name} × ${q ? q.value : ''}\n` });
+  });
+  list.sort((a, b) => a.id.localeCompare(b.id, 'ja', { numeric: true }));
+  const itemsText = list.map(i => i.text).join('');
+
+  const sDate = ($v('moveShippingDate') === '日付指定' && $v('moveShippingCustom')) ? formatDateStr($v('moveShippingCustom')) : '本日';
+  const aDate = ($v('moveArrivalDate') === '日付指定' && $v('moveArrivalCustom')) ? `${formatDateStr($v('moveArrivalCustom'))}(最速配達時間)` : getTomorrowStrAM();
+  const yashiro = document.getElementById('moveYashiroToggle').checked ? '八代さんへ連絡済です。\n' : '';
+  let remarksText = '';
+  if (document.getElementById('remarksToggle').checked) { const r = $v('moveRemarks').trim(); if (r) remarksText = `\n\n(備考：${r})`; }
+
+  const destType = $v('moveDestType');
+  let destName = destType, action = '直送';
+  if (destType === '自由記述') { const n = $v('moveDestCustom').trim(); destName = n ? n + '様' : '（顧客名未入力）'; }
+  else if (destType === '松井色素') { destName = '松井色素様'; action = '発送'; }
+  else if (destType === '大阪事務所') { destName = '大阪事務所'; action = '発送'; }
+
+  const src = $v('moveSourceUser');
+  let head = 'お疲れ様です。倉庫移動をお願いいたします。', note = '倉庫移動扱いでお願いいたします。';
+  if (type === MOVE_TYPE.HEAD_CLEANER) { head = 'お疲れ様です。在庫落とし処理をお願いいたします。'; note = '在庫落とし扱いでお願いいたします。'; }
+  else if (type === MOVE_TYPE.SALE) { head = 'お疲れ様です。通常販売で出荷をお願いいたします。'; note = '通常販売扱いでお願いいたします。'; }
+  else if (type === MOVE_TYPE.PARTS_ONLY) { head = `お疲れ様です。${src}所有の在庫から部品発送をお願いいたします。`; note = '部品移動扱いでお願いいたします。'; }
+  else if (type === MOVE_TYPE.SELL_ONLY) { head = `お疲れ様です。${src}所有の在庫から売り立てで出荷をお願いいたします。`; note = '売り立て処理扱いでお願いいたします。'; }
+
+  document.getElementById('movePreview').innerText =
+    `${head}\n\n${itemsText}\n${sDate}出荷、${aDate}着にて${destName}へ${action}お願いいたします。\n${note}\n${yashiro}よろしくお願いいたします。${remarksText}`;
+}
+
+// ---- 送信 ----
+async function copyMoveTextAndSet() {
+  if (moveSubmitting) return;
+  const type = $v('moveType'), destType = $v('moveDestType');
+  const needReceiver = type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY;
+  const needSource = type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY;
+  const stockType = type === MOVE_TYPE.WAREHOUSE || needSource;   // 部品を正確に特定する必要がある種別
+
+  if (needReceiver && !$v('moveReceiver')) { alert('⚠️ 受取責任者を選択してください。'); document.getElementById('moveReceiver').focus(); return; }
+  let customerName = destType;
+  if (destType === '自由記述') {
+    customerName = $v('moveDestCustom').trim();
+    if (!customerName) { alert('⚠️ 送り先のお客様名（自由記述）を入力してください。'); document.getElementById('moveDestCustom').focus(); return; }
+  }
+  if (getEffectiveArrivalDate() < getEffectiveShippingDate()) { alert('⚠️ 到着希望日は出荷日以降の日付を指定してください。'); return; }
+
+  const { items, unknown, incomplete } = collectMoveItems();
+  if (incomplete.length) { alert(`⚠️ 数量が未選択の商品があります:\n${incomplete.join('\n')}`); return; }
+  if (!items.length) { alert('⚠️ 移動する商品・数量を追加してください。'); return; }
+  if (stockType && unknown.length) { alert(`⚠️ 在庫に登録されていない部品があります。候補から選び直してください:\n${unknown.join('\n')}`); return; }
+
+  const sourceUser = $v('moveSourceUser') || '大阪事務所';
+  let deltas = [];
+  if (needSource) {
+    const shortages = checkStockShortage(items.map(i => ({ name: i.part, qty: i.qty, source: sourceUser })));
+    if (shortages.length && !confirm('持出元の在庫が不足し、マイナスになります。続行しますか？\n' + shortages.map(s => `${s.user} ${s.partName}: ${s.currentStock} → ${s.afterStock}`).join('\n'))) return;
+    deltas = items.map(i => ({ partId: findPartByText(i.part).id, user: sourceUser, delta: -i.qty }));
+  }
+
+  copyText(document.getElementById('movePreview').innerText);   // 押した直後にコピー(iPhone対策)
+
+  moveSubmitting = true;
+  const btn = document.getElementById('moveSubmitBtn'); btn.disabled = true; btn.innerText = '処理中...';
+  showLoading('処理中...');
+  try {
+    if (type === MOVE_TYPE.SALE || type === MOVE_TYPE.HEAD_CLEANER) {
+      alert('📋 文章をコピーしました！');
+    } else if (type === MOVE_TYPE.SELL_ONLY) {
+      if (!(await applyDeltas(deltas))) return;
+      alert(`📋 文章をコピーし、${sourceUser}の在庫から減算しました！`);
+    } else {
+      // 倉庫移動 / 部品移動のみ: 客先仮倉庫(pending)へ登録。部品移動のみは持出元から仮倉庫へ移す(=持出元を減算)
+      if (!(await applyDeltas(deltas))) return;
+      const rec = {
+        action: 'savePending', id: getMoveId(), type, customer: customerName,
+        destination: destType === '自由記述' ? customerName : destType,
+        receiver: $v('moveReceiver') || sourceUser, sourceUser: type === MOVE_TYPE.PARTS_ONLY ? sourceUser : '',
+        instructionDate: jstYMD().replace(/-/g, '/'), arrivalDate: getEffectiveArrivalDate(),
+        itemsJson: JSON.stringify(items), status: 'pending'
+      };
+      let ok = false;
+      try { const j = await postGAS(rec); ok = j.status === 'success'; } catch (e) { console.error(e); }
+      if (!ok) {
+        if (deltas.length) await applyDeltas(deltas.map(d => ({ ...d, delta: -d.delta })));   // 失敗時は在庫を元に戻す
+        alert('⚠️ 手配の保存に失敗しました（在庫は元に戻しました）。もう一度お試しください。');
         return;
       }
+      alert('📋 文章をコピーし、客先仮倉庫（移動中）にセットしました！作業報告の「移動手配済みリスト」から選べます。');
+    }
+    currentMoveId = null;
+    resetMoveFormSilently();
+    await fetchAllDataFromGAS();
+  } finally {
+    moveSubmitting = false; btn.disabled = false; btn.innerText = moveSubmitLabel($v('moveType')); hideLoading();
+  }
+}
+function resetMoveFormSilently() {
+  try { localStorage.removeItem('draft_move'); } catch (e) {}
+  currentMoveId = null;
+  document.getElementById('moveType').value = MOVE_TYPE.WAREHOUSE;
+  document.getElementById('moveItemsContainer').innerHTML = '';
+  document.getElementById('moveYashiroToggle').checked = false;
+  document.getElementById('remarksToggle').checked = false;
+  document.getElementById('moveRemarks').value = '';
+  document.getElementById('moveDestCustom').value = '';
+  onMoveTypeChange(); toggleRemarksBox();
+}
 
-      validStockData.forEach(item => {
-        if (searchQuery && !item.partId.toLowerCase().includes(searchQuery) && !item.partName.toLowerCase().includes(searchQuery)) {
-          return;
-        }
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${item.partId}</td>
-          <td class="clickable-part">${item.partName}</td>
-          <td>${item.osaka || 0}</td>
-          <td>${item.hirata || 0}</td>
-          <td>${item.yamamoto || 0}</td>
-          <td>${item.mukai || 0}</td>
-          <td>${item.isaka || 0}</td>
-          <td>${item.kawara || 0}</td>
-          <td>${item.matsui || 0}</td>
-          <td>${item.total || 0}</td>
-        `;
-        tbody.appendChild(tr);
+// ---- 下書き(端末内に自動保存) ----
+function saveDraft(formName) {
+  try {
+    if (formName === 'move') {
+      const items = [];
+      document.querySelectorAll('#moveItemsContainer .dynamic-row').forEach(r => {
+        const q = r.querySelector('.move-part-qty') || r.querySelector('.move-part-qty-input');
+        items.push({ text: r.querySelector('.move-part-search').value, qty: q ? q.value : '' });
       });
+      localStorage.setItem('draft_move', JSON.stringify({
+        type: $v('moveType'), sourceUser: $v('moveSourceUser'), receiver: $v('moveReceiver'),
+        shippingDate: $v('moveShippingDate'), shippingCustom: $v('moveShippingCustom'),
+        arrivalDate: $v('moveArrivalDate'), arrivalCustom: $v('moveArrivalCustom'),
+        destType: $v('moveDestType'), destCustom: $v('moveDestCustom'),
+        yashiro: document.getElementById('moveYashiroToggle').checked,
+        remarksToggle: document.getElementById('remarksToggle').checked, remarks: $v('moveRemarks'), items
+      }));
+    } else if (formName === 'report') {
+      localStorage.setItem('draft_report', JSON.stringify({
+        date: $v('repDate'), reporter: $v('repReporter'), customer: $v('repCustomer'), overallRemarks: $v('repOverallRemarks')
+      }));
     }
+  } catch (e) {}
+}
+function loadDraft(formName) {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('draft_' + formName) || 'null'); } catch (e) {}
+  if (!d) return;
+  const set = (id, v) => { if (v !== undefined && v !== null && v !== '') document.getElementById(id).value = v; };
+  if (formName === 'move') {
+    set('moveType', d.type); onMoveTypeChange();
+    set('moveSourceUser', d.sourceUser); set('moveReceiver', d.receiver);
+    set('moveShippingDate', d.shippingDate); set('moveShippingCustom', d.shippingCustom); toggleCustomDate('moveShippingDate', 'moveShippingCustom');
+    set('moveArrivalDate', d.arrivalDate); set('moveArrivalCustom', d.arrivalCustom); toggleCustomDate('moveArrivalDate', 'moveArrivalCustom');
+    set('moveDestType', d.destType); updateMoveDest(); set('moveDestCustom', d.destCustom);
+    document.getElementById('moveYashiroToggle').checked = !!d.yashiro;
+    document.getElementById('remarksToggle').checked = !!d.remarksToggle; toggleRemarksBox(); set('moveRemarks', d.remarks);
+    if (d.type !== MOVE_TYPE.HEAD_CLEANER && Array.isArray(d.items) && d.items.length) {
+      document.getElementById('moveItemsContainer').innerHTML = '';
+      d.items.forEach(it => addMoveItemRow('', it.qty ? Number(it.qty) : '', it.text));
+    }
+    generateMoveText();
+  } else if (formName === 'report') {
+    set('repReporter', d.reporter); onReporterChange(); set('repDate', d.date); set('repCustomer', d.customer); set('repOverallRemarks', d.overallRemarks);
+    generateReportText();
+  }
+}
+function resetForm(formName) {
+  if (!confirm('入力中の内容をリセットしてもよろしいですか？')) return;
+  if (formName === 'move') resetMoveFormSilently();
+  else { try { localStorage.removeItem('draft_report'); } catch (e) {} clearReportFormSilently(); }
+}
 
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-      document.getElementById('tab-' + tabId).classList.add('active');
-      document.getElementById('btn-' + tabId).classList.add('active');
+// ============================================================
+// 第5部: 作業報告
+//  ・移動手配は「この内容で作業報告に自動入力」した(=紐づけた)ものだけが持出元に出る
+//  ・紐づけた手配は 手配数 = 使用数 + 個人在庫への編入数 が一致しないと保存できない
+//  ・在庫の更新・手配の完了・ログ保存は、すべての確認が済んでから一度にまとめて行う
+// ============================================================
+let reportLinkedMoveIds = new Set();
+let pendingReportSaveData = null;
+let pendingDefectReplenishQueue = [];
+let reportSubmitting = false;
+const isBaseDest = m => m.destination === '大阪事務所' || m.destination === '松井色素';   // 拠点宛(入荷処理の対象)
+const customerMoves = () => pendingMoves.filter(m => m.status === 'pending' && !isBaseDest(m));   // 客先宛(作業報告の対象)
+
+// ---- 報告者・持出元の選択肢 ----
+function onReporterChange() {
+  const rep = $v('repReporter');
+  document.querySelectorAll('#repCompanions input[type="checkbox"]').forEach(chk => {
+    const label = chk.closest('label'), me = chk.value === rep;
+    if (me) chk.checked = false;
+    chk.disabled = me; label.style.opacity = me ? '.4' : '1'; label.style.textDecoration = me ? 'line-through' : 'none';
+  });
+  refreshReportSourceSelects(); generateReportText();
+}
+function sourceOptionsHtml() {
+  let moves = '';
+  customerMoves().filter(m => reportLinkedMoveIds.has(m.id)).forEach(m => parseItems(m).forEach(it => {
+    moves += `<option value="MOVE__${esc(m.id)}____${esc(it.part)}">[${esc(m.customer)}] ${esc(it.part)} (手配数:${it.qty})</option>`;
+  }));
+  return `<option value="大阪事務所">大阪事務所</option><option value="TEMP__PURCHASED">客先在庫(購入済)</option><optgroup label="個人在庫">${PERSONS.map(p => `<option value="${p}">${p}</option>`).join('')}</optgroup>` +
+    (moves ? `<optgroup label="🚚 紐づいた移動中部品">${moves}</optgroup>` : '');
+}
+function refreshReportSourceSelects() {
+  const rep = $v('repReporter'), html = sourceOptionsHtml();
+  document.querySelectorAll('.rep-part-source, .rep-defect-source').forEach(sel => {
+    const cur = sel.value; sel.innerHTML = html;
+    const ok = cur && [...sel.options].some(o => o.value === cur);
+    if (!ok && cur && cur.startsWith('MOVE__')) {       // 取り消し・完了した手配: 選び直しを促す
+      sel.insertAdjacentHTML('afterbegin', '<option value="" selected>⚠️ 手配が無効です（選び直し）</option>'); sel.value = '';
+    } else sel.value = ok ? cur : rep;
+  });
+}
+function onPartSourceChange(sel) {
+  if (sel.value.startsWith('MOVE__')) {       // 移動中部品を選んだら、部品名も自動で合わせる
+    sel.closest('.dynamic-row').querySelector('.rep-part-search, .rep-defect-search').value = sel.value.split('____')[1];
+  }
+  generateReportText(); saveDraft('report');
+}
+
+// ---- 機器セクション・部品行 ----
+function addMachineSection() {
+  const div = document.createElement('div');
+  div.className = 'shelf-group machine-section';
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b>機器別作業内容</b><button class="btn btn-danger btn-sm" onclick="this.closest('.machine-section').remove(); generateReportText(); saveDraft('report');">削除</button></div>
+    <div class="grid-2col">
+      <div><label>種別</label><select class="rep-m-type" onchange="generateReportText(); saveDraft('report');"><option value="プリンター">プリンター</option><option value="ドライヤー">ドライヤー</option><option value="吸煙機">吸煙機</option><option value="その他">その他</option></select></div>
+      <div><label>号機 / 機器名</label><input type="text" class="rep-m-name" placeholder="例: 1号機" oninput="generateReportText(); saveDraft('report');"></div>
+    </div>
+    <label>内容（改行可）</label><textarea class="rep-m-content" placeholder="作業内容を入力" rows="2" oninput="generateReportText(); saveDraft('report');"></textarea>
+    <label>対応（改行可）</label><textarea class="rep-m-action" placeholder="対応内容を入力" rows="2" oninput="generateReportText(); saveDraft('report');"></textarea>
+    <label>使用部品</label><div class="rep-parts-container"></div>
+    <button class="btn btn-secondary btn-sm" onclick="addReportPartRow(this); saveDraft('report');" style="margin-bottom:6px;">＋ 使用部品を追加</button>
+    <label style="color:#d9534f;margin-top:8px;">🚨 初期不良部品（※LINEには表示されません）</label><div class="rep-defect-container"></div>
+    <button class="btn btn-secondary btn-sm" onclick="addReportDefectRow(this); saveDraft('report');" style="margin-bottom:6px;background:#f0ad4e;">＋ 初期不良部品を追加</button>
+    <label style="margin-top:6px;">機器別備考</label><input type="text" class="rep-m-remarks" placeholder="特記事項があれば" oninput="generateReportText(); saveDraft('report');">`;
+  document.getElementById('machineSectionsContainer').appendChild(div);
+  addReportPartRowWithPreset(div.querySelector('.rep-parts-container'), '', 1, '');
+  generateReportText();
+  return div;
+}
+function addReportPartRow(btn) { addReportPartRowWithPreset(btn.previousElementSibling, '', 1, ''); }
+function qtyOptions(sel) { return [1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${n === Number(sel) ? 'selected' : ''}>${n}</option>`).join(''); }
+function addReportPartRowWithPreset(container, part = '', qty = 1, source = '') {
+  const row = document.createElement('div'), big = Number(qty) > 10;
+  row.className = 'dynamic-row';
+  row.innerHTML = `
+    <div class="part-search-container" style="flex:2;"><input type="text" class="rep-part-search" value="${esc(part)}" placeholder="🔍 品番・品名検索..." oninput="filterReportDropdown(this)" onfocus="showReportDropdown(this)"><div class="part-dropdown-list"></div></div>
+    <select style="flex:1;" class="rep-part-qty" onchange="checkReportQtyCustom(this)">${qtyOptions(qty)}<option value="custom" ${big ? 'selected' : ''}>自由入力...</option></select>
+    <select style="flex:1;" class="rep-part-source" title="持出元" onchange="onPartSourceChange(this)"></select>
+    <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); generateReportText(); saveDraft('report');">削除</button>`;
+  container.appendChild(row);
+  refreshReportSourceSelects();
+  const s = row.querySelector('.rep-part-source');
+  if (source && [...s.options].some(o => o.value === source)) s.value = source;
+  if (big) { const inp = makeQtyInput(qty); row.querySelector('.rep-part-qty').replaceWith(inp); }
+  generateReportText();
+}
+function makeQtyInput(v) {
+  const inp = document.createElement('input');
+  inp.type = 'number'; inp.min = '1'; inp.value = v; inp.placeholder = '数量'; inp.style.flex = '1'; inp.className = 'rep-part-qty-input';
+  inp.oninput = () => { generateReportText(); saveDraft('report'); };
+  return inp;
+}
+function checkReportQtyCustom(sel) {
+  if (sel.value === 'custom') { const inp = makeQtyInput(''); sel.replaceWith(inp); inp.focus(); }
+  generateReportText(); saveDraft('report');
+}
+function addReportDefectRow(btn) {
+  const row = document.createElement('div');
+  row.className = 'dynamic-row';
+  row.innerHTML = `
+    <div class="part-search-container" style="flex:2;"><input type="text" class="rep-defect-search" placeholder="🔍 不良部品 検索..." oninput="filterReportDropdown(this)" onfocus="showReportDropdown(this)"><div class="part-dropdown-list"></div></div>
+    <select style="flex:1;" class="rep-defect-qty">${qtyOptions(1)}</select>
+    <select style="flex:1;" class="rep-defect-source" title="持出元" onchange="onPartSourceChange(this)"></select>
+    <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); saveDraft('report');">削除</button>`;
+  btn.previousElementSibling.appendChild(row);
+  refreshReportSourceSelects();
+}
+function showReportDropdown(input) { const l = input.nextElementSibling; l.style.display = 'block'; populateReportDropdown(l, input.value.trim()); }
+function filterReportDropdown(input) { showReportDropdown(input); generateReportText(); saveDraft('report'); }
+function populateReportDropdown(listEl, kw) {
+  listEl.innerHTML = '';
+  globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw)).slice(0, 60).forEach(p => {
+    const it = document.createElement('div');
+    it.className = 'part-dropdown-item';
+    it.innerHTML = `<b>${esc(p.id)} ${esc(p.name)}</b> <span style="font-size:.75rem;color:#007bff;">(大阪:${p.stock_osaka} 平:${p.stock_hirata} 山:${p.stock_yamamoto})</span>`;
+    it.onclick = () => { listEl.previousElementSibling.value = `${p.id} ${p.name}`; listEl.style.display = 'none'; generateReportText(); saveDraft('report'); };
+    listEl.appendChild(it);
+  });
+}
+
+// ---- LINE報告文 ----
+// 「移動中部品より使用」などの注釈は付けない。「客先在庫(購入済)」だけ「(お客様在庫より使用)」と表記する
+function generateReportText() {
+  let text = `${$v('repDate')} 作業報告\n\n`;
+  document.querySelectorAll('.machine-section').forEach(sec => {
+    const type = sec.querySelector('.rep-m-type').value, name = sec.querySelector('.rep-m-name').value.trim();
+    const content = sec.querySelector('.rep-m-content').value.trim(), action = sec.querySelector('.rep-m-action').value.trim(), remarks = sec.querySelector('.rep-m-remarks').value.trim();
+    text += name ? `○${name}${type}\n` : `○${type}\n`;
+    if (content) text += `内容: ${content}\n`;
+    if (action) text += `対応: ${action}\n`;
+    text += '交換部品:\n';
+    const agg = {};
+    sec.querySelectorAll('.rep-parts-container .dynamic-row').forEach(row => {
+      const pn = row.querySelector('.rep-part-search').value.trim();
+      const q = row.querySelector('.rep-part-qty') || row.querySelector('.rep-part-qty-input');
+      const qty = q ? Number(q.value) : 0, src = row.querySelector('.rep-part-source').value;
+      if (!pn || !(qty > 0)) return;
+      const parts = pn.split(' '); if (parts.length > 1) parts.shift();       // 品番を除いた品名だけ
+      const key = parts.join(' ') + (src === 'TEMP__PURCHASED' ? '(お客様在庫より使用)' : '');
+      agg[key] = (agg[key] || 0) + qty;
+    });
+    const keys = Object.keys(agg);
+    text += keys.length ? keys.map(k => `・${k} × ${agg[k]}\n`).join('') : 'なし\n';
+    if (remarks) text += `備考: ${remarks}\n`;
+    text += '\n';
+  });
+  const overall = $v('repOverallRemarks').trim();
+  if (overall) text += `【全体備考】\n${overall}\n\n`;
+  text += 'ご対応いただきありがとうございました。';
+  document.getElementById('reportPreview').innerText = text;
+}
+
+// ---- 入力内容の集計 ----
+function gatherReport() {
+  const reporter = $v('repReporter');
+  const companions = [...document.querySelectorAll('#repCompanions input:checked')].map(e => e.value);
+  const used = [], moveUsage = {}, tempDefects = [], details = [], mismatches = [], unknown = [];
+  const qtyOf = row => { const q = row.querySelector('.rep-part-qty, .rep-part-qty-input, .rep-defect-qty'); return q ? Number(q.value) : 0; };
+  document.querySelectorAll('.machine-section').forEach(sec => {
+    const parts = [];
+    sec.querySelectorAll('.rep-parts-container .dynamic-row').forEach(row => {
+      const name = row.querySelector('.rep-part-search').value.trim(), qty = qtyOf(row), source = row.querySelector('.rep-part-source').value;
+      if (!name || !(qty > 0)) return;
+      if (!source) { mismatches.push(`${name}（持出元が未選択、または手配が取り消されています）`); return; }
+      if (source.startsWith('MOVE__')) {
+        const mp = source.split('____')[1], a = findPartByText(mp), b = findPartByText(name);
+        if (!a || !b || a.id !== b.id) mismatches.push(`${name}（持出元の移動中部品: ${mp}）`);
+        moveUsage[source] = (moveUsage[source] || 0) + qty;
+      } else {
+        if (source !== 'TEMP__PURCHASED' && !findPartByText(name)) unknown.push(name);
+        used.push({ name, qty, source });
+      }
+      parts.push({ part: name, qty, source });
+    });
+    sec.querySelectorAll('.rep-defect-container .dynamic-row').forEach(row => {
+      const name = row.querySelector('.rep-defect-search').value.trim(), qty = qtyOf(row), source = row.querySelector('.rep-defect-source').value;
+      if (!name || !(qty > 0)) return;
+      if (!source) { mismatches.push(`${name}（初期不良の持出元が未選択、または手配が取り消されています）`); return; }
+      if (source.startsWith('MOVE__')) moveUsage[source] = (moveUsage[source] || 0) + qty;   // 不良も「使用」に数える
+      else if (source === 'TEMP__PURCHASED') tempDefects.push({ name, qty });
+      else { if (!findPartByText(name)) unknown.push(name); used.push({ name, qty, source, isDefect: true }); }
+    });
+    details.push({
+      type: sec.querySelector('.rep-m-type').value, name: sec.querySelector('.rep-m-name').value.trim(),
+      content: sec.querySelector('.rep-m-content').value.trim(), action: sec.querySelector('.rep-m-action').value.trim(),
+      remarks: sec.querySelector('.rep-m-remarks').value.trim(), parts
+    });
+  });
+  return { reporter, companions, customer: $v('repCustomer').trim(), overall: $v('repOverallRemarks').trim(), used, moveUsage, tempDefects, details, mismatches, unknown };
+}
+
+// ---- 送信ボタン: 確認を順に進める(不良の補填 → マイナス警告 → 未使用分の編入 → 保存) ----
+async function copyReportText() {
+  if (reportSubmitting || pendingReportSaveData) return;
+  try {
+    const g = gatherReport();
+    if (g.unknown.length) { alert(`⚠️ 在庫に登録されていない部品があります。候補から選び直してください:\n${[...new Set(g.unknown)].join('\n')}`); return; }
+    if (g.mismatches.length) { alert(`⚠️ 部品名と持出元の移動中部品が一致しません:\n${g.mismatches.join('\n')}`); return; }
+
+    const settle = new Set(reportLinkedMoveIds);
+    Object.keys(g.moveUsage).forEach(k => settle.add(k.split('____')[0].replace('MOVE__', '')));
+    const unusedList = [], over = [];
+    settle.forEach(id => {
+      const mv = pendingMoves.find(m => m.id === id && m.status === 'pending'); if (!mv) return;
+      parseItems(mv).forEach(it => {
+        const usedQty = g.moveUsage[`MOVE__${mv.id}____${it.part}`] || 0;
+        if (usedQty > Number(it.qty)) over.push(`${it.part}: 使用${usedQty}個 > 手配${it.qty}個`);
+        else if (Number(it.qty) - usedQty > 0) unusedList.push({ part: it.part, unusedQty: Number(it.qty) - usedQty, defaultUser: mv.sourceUser || mv.receiver || g.reporter });
+      });
+    });
+    if (over.length) { alert(`⚠️ 使用数量が移動手配の数量を上回っています。数量を確認してください。\n${over.join('\n')}`); return; }
+
+    copyText(document.getElementById('reportPreview').innerText);   // 押した直後にコピー
+    pendingReportSaveData = { ...g, settleIds: [...settle], unusedList, allocations: null, minusOk: false };
+    if (g.tempDefects.length) { pendingDefectReplenishQueue = [...g.tempDefects]; showNextDefectReplenishModal(); return; }
+    await proceedReport();
+  } catch (e) { console.error(e); pendingReportSaveData = null; alert('⚠️ 処理中にエラーが発生しました。'); }
+}
+async function proceedReport() {
+  const d = pendingReportSaveData; if (!d) return;
+  const shortages = checkStockShortage(d.used);
+  if (shortages.length && !d.minusOk) {
+    document.getElementById('minusConfirmList').innerHTML = shortages.map(s =>
+      `<div><b>【${esc(s.user)}】 ${esc(s.partName)}</b><br>現在庫: ${s.currentStock} / 使用量: ${s.usedQty} → <span style="color:red;font-weight:bold;">処理後: ${s.afterStock}</span></div>`).join('<hr style="margin:4px 0;border:0;border-top:1px dashed #ccc;">');
+    document.getElementById('minusConfirmModal').style.display = 'flex'; return;
+  }
+  if (d.unusedList.length && !d.allocations) { openUnusedModal(d.unusedList); return; }
+  await executeReportSave(d);
+}
+
+// 初期不良: 客先在庫(購入済)を使った場合の補填
+function showNextDefectReplenishModal() {
+  const m = document.getElementById('defectReplenishModal');
+  if (!pendingDefectReplenishQueue.length) { m.style.display = 'none'; proceedReport(); return; }
+  document.getElementById('defectReplenishSubForm').style.display = 'none';
+  document.getElementById('defectReplenishQty').value = pendingDefectReplenishQueue[0].qty;
+  m.style.display = 'flex';
+}
+function onDefectReplenishYes() { document.getElementById('defectReplenishSubForm').style.display = 'block'; }
+function onDefectReplenishNo() { pendingDefectReplenishQueue.shift(); showNextDefectReplenishModal(); }
+function confirmDefectReplenishAndProceed() {
+  const cur = pendingDefectReplenishQueue[0], qty = Number($v('defectReplenishQty'));
+  if (!(qty > 0)) return alert('⚠️ 補填数を入力してください。');
+  if (pendingReportSaveData) pendingReportSaveData.used.push({ name: cur.name, qty, source: $v('defectReplenishUser'), isDefect: true });
+  pendingDefectReplenishQueue.shift(); showNextDefectReplenishModal();
+}
+function closeMinusConfirmModal() { document.getElementById('minusConfirmModal').style.display = 'none'; pendingReportSaveData = null; }
+function confirmMinusAndProceed() {
+  if (!pendingReportSaveData) return;
+  pendingReportSaveData.minusOk = true; document.getElementById('minusConfirmModal').style.display = 'none'; proceedReport();
+}
+
+// ---- 未使用部品の編入(手配数 = 使用数 + 編入数 を厳密にチェック) ----
+function openUnusedModal(list) {
+  const c = document.getElementById('unusedItemsFormContainer'); c.innerHTML = '';
+  list.forEach((it, idx) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-bottom:12px;border:1px solid #ddd;padding:8px;border-radius:6px;background:#fafafa;';
+    box.dataset.part = it.part; box.dataset.max = it.unusedQty;
+    box.innerHTML = `<div style="font-weight:bold;font-size:.9rem;color:#d9534f;margin-bottom:4px;">${esc(it.part)}（未使用の余り: ${it.unusedQty}個）</div><div class="unused-rows"></div><button class="btn btn-secondary btn-sm" style="margin-top:4px;">＋ 配分先を追加</button>`;
+    box.querySelector('button').onclick = () => addUnusedRow(box, it.defaultUser, 1);
+    c.appendChild(box);
+    addUnusedRow(box, it.defaultUser, it.unusedQty);
+  });
+  document.getElementById('unusedModal').style.display = 'flex';
+}
+function addUnusedRow(box, user, qty) {
+  const row = document.createElement('div'); row.className = 'dynamic-row'; row.style.marginBottom = '4px';
+  row.innerHTML = `<select class="unused-user" style="flex:2;">${ALL_TARGETS.map(t => `<option value="${t}" ${t === user ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <input type="number" min="1" value="${qty}" class="unused-qty" style="flex:1;"><button class="btn btn-danger btn-sm">削除</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  box.querySelector('.unused-rows').appendChild(row);
+}
+function closeUnusedModal() { document.getElementById('unusedModal').style.display = 'none'; pendingReportSaveData = null; }
+async function submitUnusedItemsAllocation() {
+  const d = pendingReportSaveData; if (!d) return;
+  const allocations = [];
+  for (const box of document.querySelectorAll('#unusedItemsFormContainer > div')) {
+    const max = Number(box.dataset.max); let total = 0;
+    box.querySelectorAll('.dynamic-row').forEach(r => {
+      const qty = Number(r.querySelector('.unused-qty').value || 0);
+      if (qty > 0) { total += qty; allocations.push({ part: box.dataset.part, user: r.querySelector('.unused-user').value, qty }); }
+    });
+    if (total !== max) { alert(`⚠️ 【${box.dataset.part}】の編入数の合計(${total}個)が、未使用数(${max}個)と一致していません。ぴったり一致するよう調整してください。`); return; }
+  }
+  d.allocations = allocations;
+  document.getElementById('unusedModal').style.display = 'none';
+  await proceedReport();
+}
+
+// ---- 保存(在庫更新 → 手配完了 → ログ) ----
+async function executeReportSave(d) {
+  reportSubmitting = true;
+  const btn = document.getElementById('reportSubmitBtn'); btn.disabled = true;
+  showLoading('作業報告・ログを保存中...');
+  try {
+    const deltas = [];
+    d.used.forEach(it => { const f = findPartByText(it.name); if (f) deltas.push({ partId: f.id, user: it.source, delta: -it.qty }); });
+    (d.allocations || []).forEach(a => { const f = findPartByText(a.part); if (f) deltas.push({ partId: f.id, user: a.user, delta: a.qty }); });
+    if (!(await applyDeltas(deltas))) return;            // 失敗したら何も変えずに終了(画面の入力は残す)
+
+    // ここから先は在庫更新済み。フォームを先に空にして二重送信を防ぐ
+    const warnings = [];
+    for (const id of d.settleIds) { if (!(await updatePendingStatus(id, 'processed', true))) warnings.push('移動手配の完了処理'); }
+    try {
+      const j = await postGAS({ action: 'saveReportLog', time: jstNowStr(), reporter: d.reporter, companions: d.companions.join(', '), customer: d.customer, detailsJson: JSON.stringify(d.details), overallRemarks: d.overall });
+      if (j.status !== 'success') warnings.push('作業報告ログの保存');
+    } catch (e) { warnings.push('作業報告ログの保存'); }
+    try { localStorage.removeItem('draft_report'); } catch (e) {}
+    clearReportFormSilently();
+    alert(warnings.length ? `📋 在庫は更新しました。ただし次の処理に失敗しました: ${[...new Set(warnings)].join('、')}。\n再送信せず、管理者に連絡してください。` : '📋 作業報告の文章をコピーし、在庫とログを更新しました！');
+    await fetchAllDataFromGAS();
+  } finally { reportSubmitting = false; pendingReportSaveData = null; btn.disabled = false; hideLoading(); }
+}
+function clearReportFormSilently() {
+  reportLinkedMoveIds.clear();
+  document.getElementById('repDate').value = jstYMD();
+  document.getElementById('repCustomer').value = '';
+  document.getElementById('repOverallRemarks').value = '';
+  document.querySelectorAll('#repCompanions input[type="checkbox"]').forEach(c => { c.checked = false; });
+  document.getElementById('machineSectionsContainer').innerHTML = '';
+  addMachineSection(); refreshReportSourceSelects(); generateReportText();
+}
+
+// ---- 移動手配の状態変更・一覧 ----
+async function updatePendingStatus(moveId, newStatus, silent = false) {
+  const m = pendingMoves.find(x => x.id === moveId); if (!m) return false;
+  if (!silent) showLoading('ステータス更新中...');
+  try {
+    const j = await postGAS({ action: 'savePending', id: m.id, type: m.type, customer: m.customer, destination: m.destination, receiver: m.receiver, sourceUser: m.sourceUser || '', instructionDate: m.instructionDate, arrivalDate: m.arrivalDate, itemsJson: m.itemsJson, status: newStatus });
+    if (j.status !== 'success') return false;
+    m.status = newStatus; return true;
+  } catch (e) { console.error(e); return false; } finally { if (!silent) hideLoading(); }
+}
+// 手配の取り消し。「部品移動のみ」は持出元に全量を戻す
+async function skipPending(moveId) {
+  const m = pendingMoves.find(x => x.id === moveId); if (!m) return;
+  const items = parseItems(m);
+  if (m.sourceUser) {
+    if (!confirm(`この手配を取り消し、${m.sourceUser} の在庫へ全量を戻します。よろしいですか？`)) return;
+    const deltas = items.map(i => { const f = findPartByText(i.part); return f ? { partId: f.id, user: m.sourceUser, delta: Number(i.qty) } : null; }).filter(Boolean);
+    showLoading('取り消し中...');
+    try { if (!(await applyDeltas(deltas))) return; } finally { hideLoading(); }
+  } else if (!confirm('この手配を取り消します（在庫の増減はありません）。よろしいですか？')) return;
+  reportLinkedMoveIds.delete(moveId);
+  if (!(await updatePendingStatus(moveId, 'cancelled'))) alert('⚠️ 取り消しの記録に失敗しました。再読み込みして確認してください。');
+  await fetchAllDataFromGAS();
+}
+function moveCardHtml(m, extra) {
+  return `<div><b>🚚 顧客: ${esc(m.customer)}</b> ${reportLinkedMoveIds.has(m.id) ? '<span class="status-badge status-done">✅ 紐づけ済み</span>' : ''}<br><span style="font-size:.75rem;">指示日: ${esc(m.instructionDate)} / 責任者: ${esc(m.receiver)}${m.sourceUser ? ' / 持出元: ' + esc(m.sourceUser) : ''}</span></div>
+    <div style="font-size:.8rem;color:#555;margin:4px 0;">${parseItems(m).map(i => `・${esc(i.part)} × ${i.qty}`).join('<br>')}</div>${extra || ''}`;
+}
+function renderUnprocessedLists() { renderReportUnprocessed(); renderStockUnprocessed(); refreshReportSourceSelects(); }
+function renderReportUnprocessed() {
+  const box = document.getElementById('reportUnprocessedContainer'), list = document.getElementById('reportUnprocessedList'), moves = customerMoves();
+  box.style.display = moves.length ? 'block' : 'none'; list.innerHTML = '';
+  moves.forEach(m => {
+    const div = document.createElement('div'); div.className = 'unproc-card';
+    div.innerHTML = moveCardHtml(m, '<div style="display:flex;gap:6px;margin-top:6px;"><button class="btn btn-success btn-sm b-fill">この内容で作業報告に自動入力</button><button class="btn btn-secondary btn-sm b-skip">手配を取り消す</button></div>');
+    div.querySelector('.b-fill').onclick = () => autoFillReportFromMove(m.id);
+    div.querySelector('.b-skip').onclick = () => skipPending(m.id);
+    list.appendChild(div);
+  });
+}
+function openMoveModalForReport() {
+  const list = document.getElementById('moveSelectModalList'), moves = customerMoves(); list.innerHTML = '';
+  if (!moves.length) list.innerHTML = '<div style="color:#888;font-size:.85rem;">現在、移動手配中・直送中の部品はありません。</div>';
+  moves.forEach(m => {
+    const div = document.createElement('div'); div.className = 'unproc-card';
+    div.innerHTML = moveCardHtml(m, '<button class="btn btn-success btn-sm">この内容で作業報告に自動入力</button>');
+    div.querySelector('button').onclick = () => { autoFillReportFromMove(m.id); closeMoveSelectModal(); };
+    list.appendChild(div);
+  });
+  document.getElementById('moveSelectModal').style.display = 'flex';
+}
+function closeMoveSelectModal() { document.getElementById('moveSelectModal').style.display = 'none'; }
+
+// 移動手配を作業報告に紐づける(同じ報告に複数の手配も紐づけ可能)
+function autoFillReportFromMove(moveId) {
+  const mv = pendingMoves.find(m => m.id === moveId && m.status === 'pending'); if (!mv) return;
+  document.getElementById('repCustomer').value = mv.customer;
+  const sec = document.querySelector('.machine-section') || addMachineSection();
+  const cont = sec.querySelector('.rep-parts-container');
+  cont.querySelectorAll('.dynamic-row').forEach(r => {      // 空の行と、この手配の既存行は入れ替える
+    const empty = !r.querySelector('.rep-part-search').value.trim();
+    if (empty || r.querySelector('.rep-part-source').value.startsWith(`MOVE__${moveId}____`)) r.remove();
+  });
+  reportLinkedMoveIds.add(moveId);
+  refreshReportSourceSelects();
+  parseItems(mv).forEach(it => addReportPartRowWithPreset(cont, it.part, it.qty, `MOVE__${moveId}____${it.part}`));
+  generateReportText(); saveDraft('report');
+  alert(`✅ 「${mv.customer}」の移動部品を反映しました。使わなかった部品は行を削除するか数量を減らしてください。報告の保存時に、余った分を個人在庫へ編入します。`);
+}
+
+// ============================================================
+// 第6部: 個人在庫タブ(一覧・入荷処理・客先仮倉庫・移動・差異修正・CSV)
+// ============================================================
+let currentModalPartId = null;
+let currentDistributeMove = null;
+let distSubmitting = false;
+
+// ---- 在庫一覧(奉行在庫・差異の列は無し) ----
+function renderStockTable() {
+  const kw = $v('stockSearchInput').trim(), tbody = document.getElementById('stockTableBody'), alertPanel = document.getElementById('minusStockAlertPanel');
+  tbody.innerHTML = '';
+  if (!globalPartsData.length) { tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#888;">データが読み込まれていません</td></tr>'; alertPanel.style.display = 'none'; return; }
+  const filtered = globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw));
+  if (!filtered.length) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">該当する部品がありません</td></tr>';
+  let hasMinus = false;
+  filtered.forEach(p => {
+    const stocks = STOCK_KEYS.map(k => Number(p[k]) || 0);
+    if (stocks.some(s => s < 0)) hasMinus = true;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><span class="clickable-part">${esc(p.id)}</span></td><td><span class="clickable-part">${esc(p.name)}</span></td>` +
+      stocks.map(v => v < 0 ? `<td class="minus-stock">${v}</td>` : `<td>${v}</td>`).join('') + `<td><b>${sum(stocks)}</b></td>`;
+    tr.querySelectorAll('.clickable-part').forEach(sp => sp.addEventListener('click', () => openPartModal(p.id)));
+    tbody.appendChild(tr);
+  });
+  alertPanel.style.display = hasMinus ? 'block' : 'none';
+}
+
+// ---- 客先仮倉庫(手配中の部品) ----
+function renderTempCustomerStock() {
+  const panel = document.getElementById('tempCustomerStockPanel'), list = document.getElementById('tempCustomerStockList');
+  const moves = pendingMoves.filter(m => m.status === 'pending');
+  panel.style.display = moves.length ? 'block' : 'none'; list.innerHTML = '';
+  moves.forEach(m => {
+    const div = document.createElement('div'); div.className = 'unproc-card'; div.style.background = '#fff';
+    const canReturn = !isBaseDest(m);
+    div.innerHTML = `<div><b>[${isBaseDest(m) ? '移動中' : '客先'}] ${esc(m.customer)}</b> <span style="font-size:.75rem;">(${esc(m.type)} / 責任者: ${esc(m.receiver)}${m.sourceUser ? ' / 持出元: ' + esc(m.sourceUser) : ''})</span></div>
+      <div style="font-size:.8rem;color:#555;margin:4px 0;">${parseItems(m).map(i => `・${esc(i.part)} × ${i.qty}`).join('<br>')}</div>` +
+      (canReturn ? `<div style="display:flex;gap:6px;margin-top:6px;align-items:center;"><span style="font-size:.75rem;">戻し先:</span>
+        <select class="return-target-user" style="padding:2px 4px;font-size:.8rem;margin:0;flex:1;">${ALL_TARGETS.map(t => `<option value="${t}" ${t === (m.sourceUser || m.receiver) ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <button class="btn btn-warning btn-sm">全量を在庫へ戻す</button></div>` : '');
+    if (canReturn) div.querySelector('button').onclick = () => returnTempStockToUser(m.id, div.querySelector('.return-target-user').value);
+    list.appendChild(div);
+  });
+}
+async function returnTempStockToUser(moveId, targetUser) {
+  const m = pendingMoves.find(x => x.id === moveId && x.status === 'pending'); if (!m) return;
+  if (!confirm(`「${m.customer}」の仮倉庫の部品を、全量 ${targetUser} の在庫へ戻します。よろしいですか？`)) return;
+  const deltas = parseItems(m).map(i => { const f = findPartByText(i.part); return f ? { partId: f.id, user: targetUser, delta: Number(i.qty) } : null; }).filter(Boolean);
+  showLoading('在庫へ戻し処理中...');
+  try {
+    if (!(await applyDeltas(deltas))) return;
+    reportLinkedMoveIds.delete(moveId);
+    if (!(await updatePendingStatus(moveId, 'returned', true))) alert('⚠️ 在庫は戻しましたが、手配の完了記録に失敗しました。再読み込みして確認してください。');
+    else alert(`✅ ${targetUser} の在庫へ戻しました！`);
+    await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+
+// ---- 入荷処理(大阪事務所・松井色素宛の手配が到着日を迎えたもの) ----
+function renderStockUnprocessed() {
+  const panel = document.getElementById('stockUnprocessedPanel'), list = document.getElementById('stockUnprocessedList'), today = jstYMD();
+  const moves = pendingMoves.filter(m => m.status === 'pending' && isBaseDest(m) && String(m.arrivalDate).slice(0, 10) <= today);
+  panel.style.display = moves.length ? 'block' : 'none'; list.innerHTML = '';
+  moves.forEach(m => {
+    const div = document.createElement('div'); div.className = 'unproc-card';
+    div.innerHTML = `<div><b>[${esc(m.destination)}] ${esc(m.customer)}</b> <span style="font-size:.75rem;">(指示日: ${esc(m.instructionDate)} / 責任者: ${esc(m.receiver)})</span></div>
+      <div style="font-size:.8rem;color:#555;margin:4px 0;">${parseItems(m).map(i => `・${esc(i.part)} × ${i.qty}`).join('<br>')}</div>
+      <div style="display:flex;gap:6px;margin-top:6px;"><button class="btn btn-success btn-sm b-open">入荷・分配加算処理を開く</button><button class="btn btn-secondary btn-sm b-skip">手配を取り消す</button></div>`;
+    div.querySelector('.b-open').onclick = () => openStockDistributeModal(m.id);
+    div.querySelector('.b-skip').onclick = () => skipPending(m.id);
+    list.appendChild(div);
+  });
+}
+function openStockDistributeModal(moveId) {
+  const mv = pendingMoves.find(m => m.id === moveId && m.status === 'pending'); if (!mv) return;
+  currentDistributeMove = mv;
+  const c = document.getElementById('stockDistributeFormContainer'); c.innerHTML = '';
+  parseItems(mv).forEach(it => {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-bottom:12px;border:1px solid #ddd;padding:8px;border-radius:6px;background:#fafafa;';
+    box.dataset.part = it.part; box.dataset.max = it.qty;
+    box.innerHTML = `<div style="font-weight:bold;font-size:.9rem;margin-bottom:6px;color:#007bff;">${esc(it.part)}（移動指示量: ${it.qty}）</div><div class="dist-rows"></div><button class="btn btn-secondary btn-sm" style="margin-top:4px;">＋ 分配先を追加</button>`;
+    box.querySelector('button').onclick = () => addDistRow(box, '大阪事務所', 1);
+    c.appendChild(box); addDistRow(box, mv.receiver || '大阪事務所', it.qty);
+  });
+  document.getElementById('stockDistributeModal').style.display = 'flex';
+}
+function addDistRow(box, user, qty) {
+  const row = document.createElement('div'); row.className = 'dynamic-row'; row.style.marginBottom = '4px';
+  row.innerHTML = `<select class="dist-user" style="flex:2;">${ALL_TARGETS.map(t => `<option value="${t}" ${t === user ? 'selected' : ''}>${t}</option>`).join('')}</select><input type="number" min="1" value="${qty}" class="dist-qty" style="flex:1;"><button class="btn btn-danger btn-sm">削除</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  box.querySelector('.dist-rows').appendChild(row);
+}
+function closeStockDistributeModal() { document.getElementById('stockDistributeModal').style.display = 'none'; currentDistributeMove = null; }
+async function submitStockDistribution() {
+  const mv = currentDistributeMove; if (!mv || distSubmitting) return;
+  const deltas = [];
+  for (const box of document.querySelectorAll('#stockDistributeFormContainer > div')) {
+    const max = Number(box.dataset.max), f = findPartByText(box.dataset.part); let total = 0;
+    if (!f) return alert(`⚠️ 【${box.dataset.part}】が在庫に登録されていません。`);
+    box.querySelectorAll('.dynamic-row').forEach(r => {
+      const qty = Number(r.querySelector('.dist-qty').value || 0);
+      if (qty > 0) { total += qty; deltas.push({ partId: f.id, user: r.querySelector('.dist-user').value, delta: qty }); }
+    });
+    if (total !== max) return alert(`⚠️ 【${box.dataset.part}】の分配合計(${total}個)が、移動指示数量(${max}個)と一致していません。ぴったり一致するように調整してください。`);
+  }
+  distSubmitting = true; showLoading('入荷加算処理を実行中...');
+  try {
+    if (!(await applyDeltas(deltas))) return;
+    const ok = await updatePendingStatus(mv.id, 'processed', true);
+    closeStockDistributeModal();
+    alert(ok ? '✅ 入荷部品を指定先へ分配・加算しました！' : '⚠️ 在庫には加算しましたが、手配の完了記録に失敗しました。再読み込みして確認してください（再度の加算はしないでください）。');
+    await fetchAllDataFromGAS();
+  } finally { distSubmitting = false; hideLoading(); }
+}
+
+// ---- 部品タップ: 在庫確認・拠点間移動 ----
+function openPartModal(partId) {
+  const p = globalPartsData.find(x => String(x.id) === String(partId)); if (!p) return;
+  currentModalPartId = p.id;
+  const temp = getCustomerTempStock()[p.id] || 0, owners = ALL_TARGETS.map(t => [t, getStock(p, t)]);
+  const tile = (label, v, extra) => `<div style="background:${extra ? '#e8f4f8' : '#f8f9fa'};border:1px solid ${extra ? '#b8daff' : '#ccc'};border-radius:6px;padding:8px;text-align:center;"><div style="font-size:.75rem;color:#666;">${label}</div><b style="font-size:1rem;${v < 0 ? 'color:#ff3b30;' : ''}">${v}</b></div>`;
+  document.getElementById('partModalTitle').innerText = `${p.id} ${p.name}`;
+  document.getElementById('partModalTiles').innerHTML = owners.map(([t, v]) => tile(t, v)).join('') + tile('客先仮倉庫', temp, true) + tile('全合計', sum(owners.map(o => o[1])) + temp, true);
+  document.getElementById('modalMoveQty').value = 1;
+  document.getElementById('partModal').style.display = 'flex';
+}
+function closePartModal() { document.getElementById('partModal').style.display = 'none'; currentModalPartId = null; }
+async function executeStockMoveFromModal() {
+  if (!currentModalPartId) return;
+  const src = $v('modalSourceUser'), dst = $v('modalDestUser'), qty = Number($v('modalMoveQty'));
+  if (src === dst) return alert('⚠️ 移動元と移動先に同じ場所が選択されています。');
+  if (!(qty > 0) || !Number.isInteger(qty)) return alert('⚠️ 有効な数量（整数）を入力してください。');
+  const p = globalPartsData.find(x => String(x.id) === String(currentModalPartId));
+  if (p && getStock(p, src) < qty && !confirm(`${src} の在庫(${getStock(p, src)}個)を超えています。マイナス在庫になりますが続行しますか？`)) return;
+  showLoading('在庫を移動中...');
+  try {
+    if (!(await applyDeltas([{ partId: currentModalPartId, user: src, delta: -qty }, { partId: currentModalPartId, user: dst, delta: qty }]))) return;
+    alert(`✅ ${currentModalPartId} を ${src} から ${dst} へ ${qty}個 移動しました！`);
+    closePartModal(); await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+
+// ---- 個別差異修正 ----
+function showDiffPartDropdown(input) { filterDiffPartDropdown(input); }
+function filterDiffPartDropdown(input) {
+  const kw = input.value.trim(), list = document.getElementById('diffPartDropdownList');
+  list.style.display = 'block'; list.innerHTML = '';
+  globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw)).slice(0, 60).forEach(p => {
+    const it = document.createElement('div'); it.className = 'part-dropdown-item'; it.innerHTML = `<b>${esc(p.id)} ${esc(p.name)}</b>`;
+    it.onclick = () => { input.value = `${p.id} ${p.name}`; list.style.display = 'none'; };
+    list.appendChild(it);
+  });
+}
+function checkDiffQtyCustom(sel) {
+  const c = document.getElementById('diffQtyCustomInput'), custom = sel.value === 'custom_top' || sel.value === 'custom_bottom';
+  c.style.display = custom ? 'block' : 'none'; if (custom) c.focus();
+}
+function openDiffModal() {
+  document.getElementById('diffModal').style.display = 'flex';
+  document.getElementById('diffPartSearch').value = ''; document.getElementById('diffQtySelect').value = '0';
+  document.getElementById('diffQtyCustomInput').style.display = 'none';
+}
+function closeDiffModal() { document.getElementById('diffModal').style.display = 'none'; }
+async function submitDiffCorrection() {
+  const editor = $v('diffEditor'), user = $v('diffTargetUser'), partText = $v('diffPartSearch').trim(), reason = $v('diffReason').trim();
+  let q = $v('diffQtySelect'); if (q === 'custom_top' || q === 'custom_bottom') q = $v('diffQtyCustomInput').trim();
+  if (!editor || !user || !partText || q === '' || !reason) return alert('⚠️ すべての必須項目を入力・選択してください。');
+  const f = findPartByText(partText); if (!f) return alert('⚠️ 候補から部品を選んでください。');
+  const n = Number(String(q).replace('+', ''));
+  if (isNaN(n) || !Number.isInteger(n)) return alert('⚠️ 数量増減には整数を指定してください（例: +2 や -1）。');
+  if (n === 0) return alert('⚠️ 増減が 0 です（変更なし）。');
+  showLoading('差異修正ログを記録中...');
+  try {
+    if (!(await applyDeltas([{ partId: f.id, user, delta: n }]))) return;
+    let logOk = false;
+    try { logOk = (await postGAS({ action: 'saveLog', time: jstNowStr(), editor, targetUser: user, part: `${f.id} ${f.name}`, qtyChange: (n > 0 ? '+' : '') + n, reason })).status === 'success'; } catch (e) {}
+    alert(logOk ? '✅ 差異修正ログが記録され、全員の端末の在庫数が更新されました。' : '⚠️ 在庫は更新しましたが、ログの記録に失敗しました。再度の修正はせず、管理者に連絡してください。');
+    closeDiffModal();
+    ['diffEditor', 'diffTargetUser', 'diffPartSearch', 'diffReason'].forEach(id => { document.getElementById(id).value = ''; });
+    await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+function renderDiffLogs() {
+  const box = document.getElementById('diffLogContainer');
+  if (!diffLogs.length) { box.innerHTML = 'まだ修正履歴はありません。'; return; }
+  box.innerHTML = [...diffLogs].reverse().slice(0, 100).map(l =>
+    `<div style="padding:6px;border-bottom:1px solid #eee;margin-bottom:4px;"><b>[${esc(l.time || l['日時'])}] 編集者: ${esc(l.editor || l['編集者'])}</b><br>対象: ${esc(l.targetUser || l['対象'])} | 部品: ${esc(l.part || l['部品'])} | 数量増減: ${esc(l.qtyChange || l['数量増減'])}<br>理由: ${esc(l.reason || l['理由'])}</div>`).join('');
+}
+
+// ---- 現在庫CSV ----
+function downloadInventoryCSV() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  let csv = 'id,name,stock_osaka,stock_hirata,stock_yamamoto,stock_mukai,stock_isaka,stock_kawahara,stock_matsui\n';
+  globalPartsData.forEach(p => { csv += [q(p.id), q(p.name), ...STOCK_KEYS.map(k => Number(p[k]) || 0)].join(',') + '\n'; });
+  const url = URL.createObjectURL(new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' }));
+  const a = document.createElement('a'); a.href = url; a.download = `inventory_${jstYMD()}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ============================================================
+// 第7部: 棚卸(入力・奉行Excel読み込み・集計・Excel出力・差異反映・履歴)
+// ============================================================
+let bugyoRows = [];        // [{code, id, name, stock}]
+let bugyoDate = '';
+let lastAggregate = null;  // [{i:品番, n:品名, b:奉行, s:[8], a:[8]}]  8 = 7拠点 + 客先仮倉庫
+
+const OWNERS = ALL_TARGETS; // 大阪事務所, 平田, 山本, 向井, 井阪, 河原, 松井色素
+const COLS = [...OWNERS, '客先仮倉庫'];
+
+function requiredOwners() { // 大阪事務所 + 在庫が0以外の人
+  return OWNERS.filter((o, i) => i === 0 || globalPartsData.some(p => Number(p[STOCK_KEYS[i]]) !== 0));
+}
+
+// ---------- 画面描画 ----------
+function renderInventoryTab() {
+  const s = inventoryState.session;
+  document.getElementById('invSessionInfo').innerHTML = s
+    ? `進行中の棚卸: <b>${esc(s.id)}</b>（開始 ${esc(s.startedAt)}）`
+    : '進行中の棚卸はありません。「今月の棚卸を行う」を押して開始してください。';
+  const req = requiredOwners(), box = document.getElementById('invLamps');
+  box.innerHTML = '';
+  OWNERS.forEach(o => {
+    const done = inventoryState.reports.some(r => r.reporter === o);
+    const badge = done ? '<span class="status-badge status-done">✅ 完了</span>'
+      : req.includes(o) ? '<span class="status-badge status-yet">⏳ 未入力</span>'
+      : '<span class="status-badge" style="background:#eee;">報告不要</span>';
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex; align-items:center; gap:6px; justify-content:space-between; padding:6px 10px; background:#fff; border:1px solid #dcdfe6; border-radius:6px; min-width:170px; flex:1;';
+    d.innerHTML = `<b style="font-size:0.85rem;">${esc(o)}</b>${badge}<button class="btn btn-secondary btn-sm" ${s ? '' : 'disabled'} onclick="openInvModal('${o}')">${done ? '修正' : '入力'}</button>`;
+    box.appendChild(d);
+  });
+  document.getElementById('bugyoStatus').innerText = bugyoRows.length ? `✅ 奉行データ ${bugyoRows.length}件（基準日 ${bugyoDate || '不明'}）` : '';
+  document.getElementById('invHistory').innerHTML = inventoryState.history.length
+    ? inventoryState.history.map(h => `<div class="unproc-card" style="background:#fff;"><b>${esc(h.id)}</b> <span style="font-size:0.75rem;">（${esc(h.startedAt)} ～ ${esc(h.closedAt)}）</span>
+        <div style="display:flex; gap:6px; margin-top:4px;"><button class="btn btn-success btn-sm" onclick="downloadHistoryExcel('${esc(h.id)}',1)">① 奉行基準</button>
+        <button class="btn btn-success btn-sm" style="background:#17a2b8;" onclick="downloadHistoryExcel('${esc(h.id)}',2)">② システム基準</button></div></div>`).join('')
+    : '履歴はまだありません。';
+}
+
+// ---------- 棚卸の開始・入力 ----------
+async function startInventory() {
+  let force = '';
+  if (inventoryState.session) {
+    if (!confirm('進行中の棚卸があります。破棄して新しく始めますか？（入力済みの内容は履歴に残りません）')) return;
+    force = '1';
+  } else if (!confirm('今月の棚卸を開始します。よろしいですか？')) return;
+  showLoading('棚卸を開始中...');
+  try {
+    const j = await postGAS({ action: 'startInventorySession', force });
+    if (j.status !== 'success') return alert('⚠️ 開始できませんでした: ' + (j.message || ''));
+    lastAggregate = null;
+    document.getElementById('invResultPanel').style.display = 'none';
+    await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+
+let invModalOwner = null;
+function openInvModal(owner) {
+  invModalOwner = owner;
+  const idx = OWNERS.indexOf(owner), rep = inventoryState.reports.find(r => r.reporter === owner), saved = {};
+  if (rep) JSON.parse(rep.itemsJson || '[]').forEach(it => { saved[it.id] = it.qty; });
+  const ids = new Set(Object.keys(saved));
+  globalPartsData.forEach(p => { if (Number(p[STOCK_KEYS[idx]]) !== 0) ids.add(String(p.id)); }); // システム上の保有品番を最初から列挙(数量は伏せる)
+  document.getElementById('invModalTitle').innerText = `📋 ${owner} の棚卸入力`;
+  document.getElementById('invModalRows').innerHTML = '';
+  [...ids].sort((a, b) => a.localeCompare(b, 'ja', { numeric: true })).forEach(id => invAddRow(id, saved[id]));
+  document.getElementById('invRemarks').value = rep ? (rep.remarks || '') : '';
+  document.getElementById('partsDatalist').innerHTML = globalPartsData.map(p => `<option value="${esc(p.id)} ${esc(p.name)}">`).join('');
+  document.getElementById('invModal').style.display = 'flex';
+}
+function closeInvModal() { document.getElementById('invModal').style.display = 'none'; }
+function invAddRow(id, qty) {
+  const box = document.getElementById('invModalRows');
+  if ([...box.querySelectorAll('[data-id]')].some(r => r.dataset.id === String(id))) return;
+  const p = globalPartsData.find(x => String(x.id) === String(id));
+  const row = document.createElement('div');
+  row.className = 'dynamic-row'; row.dataset.id = id;
+  row.innerHTML = `<span style="flex:2; font-size:0.85rem;">${esc(id)} ${esc(p ? p.name : '')}</span><input type="number" min="0" class="inv-q" value="${qty ?? ''}" placeholder="実数" style="flex:1; margin:0;">`;
+  box.appendChild(row);
+}
+function invAddFromInput() {
+  const inp = document.getElementById('invAddPart'), p = findPartByText(inp.value.trim());
+  if (!p) return alert('⚠️ 候補から部品を選んでください。');
+  invAddRow(p.id); inp.value = '';
+}
+async function submitInvReport() {
+  const items = []; let blank = 0;
+  document.querySelectorAll('#invModalRows [data-id]').forEach(r => {
+    const v = r.querySelector('.inv-q').value;
+    if (v === '') blank++; else items.push({ id: r.dataset.id, qty: Number(v) });
+  });
+  if (blank) return alert(`⚠️ 数量が未入力の品番が${blank}件あります。ない場合は 0 を入力してください。`);
+  showLoading('棚卸を保存中...');
+  try {
+    const j = await postGAS({ action: 'saveInventoryReport', reporter: invModalOwner, itemsJson: JSON.stringify(items), remarks: document.getElementById('invRemarks').value.trim() });
+    if (j.status !== 'success') return alert('⚠️ 保存に失敗しました: ' + (j.message || ''));
+    closeInvModal();
+    await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+
+// ---------- 奉行Excelの読み込み ----------
+// 奉行の「商品名」は「AJ-5000 ART JET ﾌﾟﾘﾝﾀﾍｯﾄﾞ」の形式。先頭の品番(AJ-5000)で照合するので、半角/全角カナの違いは影響しません。
+function loadBugyoFile(input) {
+  const f = input.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      const map = {}; bugyoDate = '';
+      rows.forEach(r => {
+        if (nz(r[0]) === '集計期間') {
+          const ms = [...nz(r[1]).matchAll(/(\d{4})年(\d{1,2})月(\d{1,2})日/g)];
+          if (ms.length) { const x = ms[ms.length - 1]; bugyoDate = `${x[1]}/${x[2].padStart(2, '0')}/${x[3].padStart(2, '0')}`; }
+        }
+        const code = nz(r[2]), stock = Number(r[5]);
+        if (!/^\d+$/.test(code) || r[5] === '' || r[5] == null || isNaN(stock)) return;
+        const m = nz(r[3]).match(/^([A-Za-z]+-\d+)\s*(.*)$/);
+        const id = m ? m[1].toUpperCase() : '', key = id || code;
+        if (map[key]) map[key].stock += stock; else map[key] = { code, id, name: m ? m[2] : nz(r[3]), stock };
+      });
+      bugyoRows = Object.values(map);
+      renderInventoryTab();
+      alert(`✅ 奉行の在庫を読み込みました（${bugyoRows.length}件 / 基準日 ${bugyoDate || '不明'}）`);
+    } catch (err) { console.error(err); alert('⚠️ 読み込みに失敗しました。奉行から書き出したExcelか確認してください。'); }
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+// ---------- 集計 ----------
+function buildAggregate() {
+  const tempMap = getCustomerTempStock(), reports = {};
+  inventoryState.reports.forEach(r => { const m = {}; JSON.parse(r.itemsJson || '[]').forEach(it => { m[idKey(it.id)] = Number(it.qty); }); reports[r.reporter] = m; });
+  const bMap = {}; bugyoRows.forEach(b => { bMap[b.id || b.code] = b; });
+  const used = new Set(), rows = [];
+  globalPartsData.forEach(p => {
+    const k = idKey(p.id), b = bMap[k] || bugyoRows.find(x => x.code === nz(p.id));
+    if (b) used.add(b);
+    const sys = [...STOCK_KEYS.map(s => Number(p[s]) || 0), tempMap[p.id] || 0];
+    // 実在庫: 報告済みの人は報告値(未記載=0)、未報告の人はシステム値のまま、客先仮倉庫はシステム値(現物を数えられないため)
+    const act = OWNERS.map((o, i) => reports[o] ? (reports[o][k] ?? 0) : sys[i]).concat(sys[7]);
+    rows.push({ i: String(p.id), n: p.name, b: b ? b.stock : 0, s: sys, a: act });
+  });
+  bugyoRows.filter(b => !used.has(b)).forEach(b =>
+    rows.push({ i: b.id || b.code, n: b.name + '【システム未登録】', b: b.stock, s: Array(8).fill(0), a: Array(8).fill(0) }));
+  return rows.filter(r => r.b || r.s.some(Boolean) || r.a.some(Boolean));
+}
+
+function runAggregate() {
+  if (!inventoryState.session) return alert('⚠️ 先に「今月の棚卸を行う」を押してください。');
+  if (!bugyoRows.length) return alert('⚠️ 先に奉行から書き出したExcelを読み込んでください。');
+  const miss = requiredOwners().filter(o => !inventoryState.reports.some(r => r.reporter === o));
+  if (miss.length && !confirm(`未入力: ${miss.join('、')}\n未入力の方は「システム在庫のとおり（差異なし）」として集計します。続行しますか？`)) return;
+  lastAggregate = buildAggregate();
+  const d1 = r => r.b - sum(r.a), d2 = r => sum(r.s) - sum(r.a);
+  const diffs = lastAggregate.filter(r => d1(r) || d2(r));
+  document.getElementById('invResultPanel').style.display = 'block';
+  document.getElementById('invResultSummary').innerHTML =
+    `対象 ${lastAggregate.length} 品番 ／ ① 奉行−実在庫の差異: <b>${lastAggregate.filter(d1).length}</b>件 ／ ② システム−実在庫の差異: <b>${lastAggregate.filter(d2).length}</b>件`;
+  const cell = v => v ? `<td class="diff-minus">${v > 0 ? '+' : ''}${v}</td>` : '<td>0</td>';
+  document.getElementById('invResultBody').innerHTML = diffs.length
+    ? diffs.slice(0, 200).map(r => `<tr><td>${esc(r.i)}</td><td>${esc(r.n)}</td><td>${r.b}</td><td>${sum(r.s)}</td><td>${sum(r.a)}</td>${cell(d1(r))}${cell(d2(r))}</tr>`).join('')
+    : '<tr><td colspan="7" style="text-align:center;">差異はありません 🎉</td></tr>';
+}
+
+// ---------- Excel出力 ----------
+// ① 奉行基準:    在庫差異 = 奉行在庫 − 実在庫合計 − 備考による加減算
+// ② システム基準: 在庫差異 = システム在庫 − 実在庫合計 − 備考による加減算(+ 右側に拠点別の差異)
+function exportInvExcel(rows, kind, date, label) {
+  const col = c => XLSX.utils.encode_col(c);
+  const head = ['品番', '品名', kind === 1 ? '奉行在庫' : 'システム在庫', ...OWNERS.map(o => '実在庫:' + o), '実在庫:客先仮倉庫', '実在庫合計', '備考', '備考による加減算', '在庫差異'];
+  if (kind === 2) head.push(...COLS.map(c => 'システム:' + c), ...OWNERS.map(o => '差異(システム−実):' + o));
+  const aoa = [head];
+  rows.forEach(r => {
+    const row = [r.i, r.n, kind === 1 ? r.b : null, ...r.a, null, null, null, null];
+    if (kind === 2) row.push(...r.s, ...Array(7).fill(null));
+    aoa.push(row);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const f = (r, c, formula) => { ws[XLSX.utils.encode_cell({ r, c })] = { t: 'n', f: formula }; };
+  rows.forEach((_, k) => {
+    const n = k + 2;
+    f(k + 1, 11, `SUM(D${n}:K${n})`);          // 実在庫合計
+    f(k + 1, 14, `C${n}-L${n}-N${n}`);         // 在庫差異
+    if (kind === 2) {
+      f(k + 1, 2, `SUM(P${n}:W${n})`);         // システム在庫(拠点別の合計)
+      for (let j = 0; j < 7; j++) f(k + 1, 23 + j, `${col(15 + j)}${n}-${col(3 + j)}${n}`);
     }
-    function resetForm(type) {}
-    function saveDraft(type) {}
-    function gatherMoveFormData() { return {}; }
-    function populateReportFieldsFromTransfer(transfer) {}
-    function getUsedQtyForTransfer(id) { return 1; }
-    function getPersonalStockQtyForTransfer(id) { return 0; }
-  </script>
+  });
+  ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 38 : i === 12 ? 26 : 13 }));
+  const note = XLSX.utils.aoa_to_sheet([
+    ['棚卸差異集計 ' + (kind === 1 ? '①奉行在庫基準' : '②システム在庫基準')],
+    ['棚卸ID', label], ['奉行基準日', date || '不明'], [],
+    ['在庫差異', kind === 1 ? '奉行在庫 − 実在庫合計 − 備考による加減算' : 'システム在庫 − 実在庫合計 − 備考による加減算'],
+    ['備考による加減算', '差異のうち備考で説明できる数量を入力(差異と同じ符号。例: 差異+2を「未報告の使用2個」で説明できるなら 2)'],
+    ['客先仮倉庫', '客先にある大阪拠点の在庫。現物を数えられないため、実在庫側にもシステム値を入れています'],
+    ['実在庫(未入力の方)', '棚卸が未入力の拠点は、システム在庫のとおりとして集計しています'],
+  ]);
+  note['!cols'] = [{ wch: 22 }, { wch: 90 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '差異集計');
+  XLSX.utils.book_append_sheet(wb, note, '説明');
+  wb.Workbook = { CalcPr: { fullCalcOnLoad: true } };
+  XLSX.writeFile(wb, `${kind === 1 ? '奉行基準' : 'システム基準'}_棚卸差異_${label}.xlsx`);
+}
+function downloadInvExcel(kind) {
+  if (!lastAggregate) return alert('⚠️ 先に「集計する」を実行してください。');
+  exportInvExcel(lastAggregate, kind, bugyoDate, inventoryState.session ? inventoryState.session.id : jstYMD());
+}
+async function downloadHistoryExcel(id, kind) {
+  showLoading('履歴を読み込み中...');
+  try {
+    const j = await (await fetch(GAS_API_URL + '?action=getInventorySummary&id=' + encodeURIComponent(id))).json();
+    if (j.status !== 'success' || !j.summaryJson) return alert('⚠️ 履歴を取得できませんでした。');
+    const s = JSON.parse(j.summaryJson);
+    exportInvExcel(s.rows, kind, s.bugyoDate, id);
+  } finally { hideLoading(); }
+}
+
+// ---------- システム在庫を実在庫に合わせる ----------
+async function applyInvAdjust() {
+  const editor = document.getElementById('invEditor').value;
+  if (!lastAggregate) return alert('⚠️ 先に「集計する」を実行してください。');
+  if (!editor) return alert('⚠️ 実施者を選択してください。');
+  const reported = new Set(inventoryState.reports.map(r => r.reporter)), t = jstNowStr(), deltas = [], logs = [];
+  buildAggregate().forEach(r => OWNERS.forEach((o, i) => {   // 集計後の変動に備え、反映の直前に再計算
+    const d = r.a[i] - r.s[i];
+    if (!reported.has(o) || !d || !globalPartsData.some(p => String(p.id) === r.i)) return;
+    deltas.push({ partId: r.i, user: o, delta: d });
+    logs.push([t, editor, o, `${r.i} ${r.n}`, (d > 0 ? '+' : '') + d, `棚卸調整(${inventoryState.session.id})`]);
+  }));
+  if (!deltas.length) return alert('反映する差異はありません。');
+  if (!confirm(`${deltas.length}件の在庫を、報告済みの方の実在庫に合わせて修正します。よろしいですか？`)) return;
+  showLoading('在庫を修正中...');
+  try {
+    if (!(await applyDeltas(deltas))) return;
+    await postGAS({ action: 'batchSaveLogs', logs: JSON.stringify(logs) });
+    alert('✅ システム在庫を実在庫に合わせました。差異修正履歴ログにも記録しました。');
+    await fetchAllDataFromGAS();   // 画面の集計表は反映前の数値のまま(履歴にもこの数値が保存されます)
+  } finally { hideLoading(); }
+}
+
+// ---------- 棚卸の完了(履歴保存) ----------
+async function closeInventory() {
+  if (!inventoryState.session) return;
+  if (!lastAggregate) return alert('⚠️ 先に「集計する」を実行してください（集計結果が履歴に保存されます）。');
+  if (!confirm('この棚卸を完了し、集計結果を履歴に保存します。次回は「今月の棚卸を行う」から開始します。よろしいですか？')) return;
+  showLoading('履歴に保存中...');
+  try {
+    // 履歴1件は約400品番までスプレッドシートの1セルに収まります
+    const j = await postGAS({ action: 'closeInventorySession', summaryJson: JSON.stringify({ bugyoDate, rows: lastAggregate }) });
+    if (j.status !== 'success') return alert('⚠️ 保存に失敗しました: ' + (j.message || ''));
+    lastAggregate = null;
+    document.getElementById('invResultPanel').style.display = 'none';
+    await fetchAllDataFromGAS();
+  } finally { hideLoading(); }
+}
+
+</script>
 </body>
 </html>
