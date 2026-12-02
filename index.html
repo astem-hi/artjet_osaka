@@ -298,15 +298,17 @@ th{background:#f1f3f5}
 </div>
 
 <!-- ===== モーダル類 ===== -->
-<datalist id="partsDatalist"></datalist>
 
 <!-- 棚卸入力 -->
 <div id="invModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1300;align-items:center;justify-content:center;">
   <div style="background:#fff;padding:16px;border-radius:12px;width:94%;max-width:540px;max-height:90vh;display:flex;flex-direction:column;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--border-color);padding-bottom:6px;margin-bottom:8px;"><b id="invModalTitle" style="color:#004085;"></b><button class="btn btn-secondary btn-sm" onclick="closeInvModal()">✕ 閉じる</button></div>
     <p style="font-size:.8rem;color:#555;margin:0 0 6px;">棚にある実数を入力してください（無い場合は 0）。システム上の数量は表示していません。</p>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <div class="part-search-container" style="flex:1;"><input type="text" id="invAddPart" placeholder="➕ リスト外の部品を追加（品番・品名で検索）" style="margin:0;" oninput="invShowDropdown()" onfocus="invShowDropdown()"><div class="part-dropdown-list" id="invAddDropdown" style="max-height:35vh;"></div></div>
+      <button class="btn btn-secondary btn-sm" onclick="invAddFromInput()">追加</button>
+    </div>
     <div id="invModalRows" style="overflow-y:auto;flex:1;"></div>
-    <div style="display:flex;gap:6px;margin-top:8px;"><input type="text" id="invAddPart" list="partsDatalist" placeholder="リスト外の部品を追加（品番・品名）" style="flex:1;margin:0;"><button class="btn btn-secondary btn-sm" onclick="invAddFromInput()">追加</button></div>
     <textarea id="invRemarks" rows="2" placeholder="備考・特記事項" style="margin-top:8px;"></textarea>
     <div style="display:flex;gap:8px;"><button class="btn btn-success" style="flex:2;" onclick="submitInvReport()">📤 保存して完了にする</button><button class="btn btn-secondary" style="flex:1;" onclick="closeInvModal()">キャンセル</button></div>
   </div>
@@ -1600,23 +1602,46 @@ function openInvModal(owner) {
   document.getElementById('invModalRows').innerHTML = '';
   [...ids].sort((a, b) => a.localeCompare(b, 'ja', { numeric: true })).forEach(id => invAddRow(id, saved[id]));
   document.getElementById('invRemarks').value = rep ? (rep.remarks || '') : '';
-  document.getElementById('partsDatalist').innerHTML = globalPartsData.map(p => `<option value="${esc(p.id)} ${esc(p.name)}">`).join('');
   document.getElementById('invModal').style.display = 'flex';
 }
 function closeInvModal() { document.getElementById('invModal').style.display = 'none'; }
 function invAddRow(id, qty) {
   const box = document.getElementById('invModalRows');
-  if ([...box.querySelectorAll('[data-id]')].some(r => r.dataset.id === String(id))) return;
+  const dup = [...box.querySelectorAll('[data-id]')].find(r => r.dataset.id === String(id));
+  if (dup) return dup;                                    // すでに一覧にある品番は、その行を返す
   const p = globalPartsData.find(x => String(x.id) === String(id));
   const row = document.createElement('div');
   row.className = 'dynamic-row'; row.dataset.id = id;
   row.innerHTML = `<span style="flex:2; font-size:0.85rem;">${esc(id)} ${esc(p ? p.name : '')}</span><input type="number" min="0" class="inv-q" value="${qty ?? ''}" placeholder="実数" style="flex:1; margin:0;">`;
   box.appendChild(row);
+  return row;
 }
-function invAddFromInput() {
-  const inp = document.getElementById('invAddPart'), p = findPartByText(inp.value.trim());
-  if (!p) return alert('⚠️ 候補から部品を選んでください。');
-  invAddRow(p.id); inp.value = '';
+// リスト外の部品の追加: 入力に合わせて候補を表示し、タップで選ぶ(スマホでも見える)
+function invShowDropdown() {
+  const kw = document.getElementById('invAddPart').value.trim(), list = document.getElementById('invAddDropdown');
+  list.style.display = 'block'; list.innerHTML = '';
+  const hits = globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw)).slice(0, 50);
+  if (!hits.length) { list.innerHTML = '<div class="part-dropdown-item" style="color:#888;">該当する部品がありません</div>'; return; }
+  hits.forEach(p => {
+    const it = document.createElement('div'); it.className = 'part-dropdown-item';
+    it.innerHTML = `<b>${esc(p.id)} ${esc(p.name)}</b>`;
+    it.onclick = () => invPickPart(p.id);
+    list.appendChild(it);
+  });
+}
+function invPickPart(id) {
+  document.getElementById('invAddPart').value = '';
+  document.getElementById('invAddDropdown').style.display = 'none';
+  const row = invAddRow(id);
+  row.scrollIntoView({ block: 'center' });
+  row.querySelector('.inv-q').focus();                    // そのまま数量を入力できる
+}
+function invAddFromInput() {                              // 「追加」ボタン: 1件に絞れていれば追加、複数なら候補を出す
+  const t = document.getElementById('invAddPart').value.trim();
+  if (!t) return invShowDropdown();
+  let p = findPartByText(t);
+  if (!p) { const hits = globalPartsData.filter(x => isMatched(x.id, t) || isMatched(x.name, t)); if (hits.length === 1) p = hits[0]; else return invShowDropdown(); }
+  invPickPart(p.id);
 }
 async function submitInvReport() {
   const items = []; let blank = 0;
@@ -1636,28 +1661,37 @@ async function submitInvReport() {
 
 // ---------- 奉行Excelの読み込み ----------
 // 奉行の「商品名」は「AJ-5000 ART JET ﾌﾟﾘﾝﾀﾍｯﾄﾞ」の形式。先頭の品番(AJ-5000)で照合するので、半角/全角カナの違いは影響しません。
+// 奉行の書き出しは、条件の組み合わせ次第で他の倉庫(例: 9030 メンテナンス)の行も含まれる。
+// 棚卸の比較対象は「大阪営業Ｇ(9020)」だけなので、それ以外の倉庫の行は合算せず除外する。
+const BUGYO_WAREHOUSE = '9020';
+function parseBugyoRows(rows) {
+  const map = {}; let date = '', skipped = 0;
+  rows.forEach(r => {
+    if (nz(r[0]) === '集計期間') {
+      const ms = [...nz(r[1]).matchAll(/(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日/g)];   // 「12月 2日」のように空白が入っていてもよい
+      if (ms.length) { const x = ms[ms.length - 1]; date = `${x[1]}/${x[2].padStart(2, '0')}/${x[3].padStart(2, '0')}`; }
+    }
+    const code = nz(r[2]), stock = Number(r[5]);
+    if (!/^\d+$/.test(code) || r[5] === '' || r[5] == null || isNaN(stock)) return;
+    if (nz(r[0]) !== BUGYO_WAREHOUSE) { skipped++; return; }
+    const m = nz(r[3]).match(/^([A-Za-z]+-\d+)\s*(.*)$/);
+    const id = m ? m[1].toUpperCase() : '', key = id || code;
+    if (map[key]) map[key].stock += stock; else map[key] = { code, id, name: m ? m[2] : nz(r[3]), stock };
+  });
+  return { list: Object.values(map), date, skipped };
+}
+// 奉行の「商品名」は「AJ-5000 ART JET ﾌﾟﾘﾝﾀﾍｯﾄﾞ」の形式。先頭の品番(AJ-5000)で照合するので、半角/全角カナの違いは影響しません。
 function loadBugyoFile(input) {
   const f = input.files[0]; if (!f) return;
   const rd = new FileReader();
   rd.onload = e => {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-      const map = {}; bugyoDate = '';
-      rows.forEach(r => {
-        if (nz(r[0]) === '集計期間') {
-          const ms = [...nz(r[1]).matchAll(/(\d{4})年(\d{1,2})月(\d{1,2})日/g)];
-          if (ms.length) { const x = ms[ms.length - 1]; bugyoDate = `${x[1]}/${x[2].padStart(2, '0')}/${x[3].padStart(2, '0')}`; }
-        }
-        const code = nz(r[2]), stock = Number(r[5]);
-        if (!/^\d+$/.test(code) || r[5] === '' || r[5] == null || isNaN(stock)) return;
-        const m = nz(r[3]).match(/^([A-Za-z]+-\d+)\s*(.*)$/);
-        const id = m ? m[1].toUpperCase() : '', key = id || code;
-        if (map[key]) map[key].stock += stock; else map[key] = { code, id, name: m ? m[2] : nz(r[3]), stock };
-      });
-      bugyoRows = Object.values(map);
+      const res = parseBugyoRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }));
+      if (!res.list.length) return alert(`⚠️ 倉庫コード ${BUGYO_WAREHOUSE} の在庫行が見つかりませんでした。奉行から書き出したExcelか確認してください。`);
+      bugyoRows = res.list; bugyoDate = res.date;
       renderInventoryTab();
-      alert(`✅ 奉行の在庫を読み込みました（${bugyoRows.length}件 / 基準日 ${bugyoDate || '不明'}）`);
+      alert(`✅ 奉行の在庫を読み込みました（倉庫 ${BUGYO_WAREHOUSE}: ${bugyoRows.length}件 / 基準日 ${bugyoDate || '不明'}）` + (res.skipped ? `\n※ 他の倉庫の ${res.skipped}行は集計に含めていません。` : ''));
     } catch (err) { console.error(err); alert('⚠️ 読み込みに失敗しました。奉行から書き出したExcelか確認してください。'); }
   };
   rd.readAsArrayBuffer(f);
