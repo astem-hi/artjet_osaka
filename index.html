@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>メンテナンス統合管理システム</title>
+<title>大阪メンテナンス業務ポータル</title>
 <style>
 :root{--bg-color:#f4f6f9;--card-bg:#fff;--accent-color:#007bff;--highlight-color:#ff3b30;--border-color:#dcdfe6;--success-color:#28a745;--warning-color:#ffc107}
 *{box-sizing:border-box}
@@ -66,7 +66,7 @@ th{background:#f1f3f5}
 
 <div id="loadingOverlay"><div class="spinner"></div><div id="loadingMsg">スプレッドシートと同期中...</div></div>
 
-<h1>🔧 メンテナンス統合管理システム</h1>
+<h1>🔧 大阪メンテナンス業務ポータル</h1>
 
 <div class="tab-nav">
   <button class="tab-btn active" id="btn-map" onclick="switchTab('map')">📍 棚マップ</button>
@@ -408,6 +408,7 @@ th{background:#f1f3f5}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 // ============================================================
 // 第3部: 共通部品・データ取得・棚マップ
@@ -1736,55 +1737,87 @@ function runAggregate() {
 // ---------- Excel出力 ----------
 // ① 奉行基準:    在庫差異 = 奉行在庫 − 実在庫合計 − 備考による加減算
 // ② システム基準: 在庫差異 = システム在庫 − 実在庫合計 − 備考による加減算(+ 右側に拠点別の差異)
-function exportInvExcel(rows, kind, date, label) {
-  const col = c => XLSX.utils.encode_col(c);
-  const head = ['品番', '品名', kind === 1 ? '奉行在庫' : 'システム在庫', ...OWNERS.map(o => '実在庫:' + o), '実在庫:客先仮倉庫', '実在庫合計', '備考', '備考による加減算', '在庫差異'];
+// 先頭行を見出しとする「Excelテーブル」(絞り込みボタン・縞模様つき)で出力する。見出し行とC列までは固定表示。
+// ExcelJSを読み込めない環境では、従来のシート(オートフィルタ付き)で出力する。
+const colName = c => { let s = '', n = c + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+async function exportInvExcel(rows, kind, date, label) {
+  // 実在庫の列は「拠点名」だけの見出し(D〜K列)
+  const head = ['品番', '品名', kind === 1 ? '奉行在庫' : 'システム在庫', ...OWNERS, '客先仮倉庫', '実在庫合計', '備考', '備考による加減算', '在庫差異'];
   if (kind === 2) head.push(...COLS.map(c => 'システム:' + c), ...OWNERS.map(o => '差異(システム−実):' + o));
-  const aoa = [head];
-  rows.forEach(r => {
+  const body = [], formulas = [];     // formulas: {n: Excelの行番号, c: 列(0始まり), f: 数式, v: 計算結果}
+  rows.forEach((r, k) => {
+    const n = k + 2, total = sum(r.a), base = kind === 1 ? r.b : sum(r.s);
     const row = [r.i, r.n, kind === 1 ? r.b : null, ...r.a, null, null, null, null];
     if (kind === 2) row.push(...r.s, ...Array(7).fill(null));
-    aoa.push(row);
-  });
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  const f = (r, c, formula) => { ws[XLSX.utils.encode_cell({ r, c })] = { t: 'n', f: formula }; };
-  rows.forEach((_, k) => {
-    const n = k + 2;
-    f(k + 1, 11, `SUM(D${n}:K${n})`);          // 実在庫合計
-    f(k + 1, 14, `C${n}-L${n}-N${n}`);         // 在庫差異
+    body.push(row);
+    formulas.push({ n, c: 11, f: `SUM(D${n}:K${n})`, v: total });          // 実在庫合計
+    formulas.push({ n, c: 14, f: `C${n}-L${n}-N${n}`, v: base - total });   // 在庫差異
     if (kind === 2) {
-      f(k + 1, 2, `SUM(P${n}:W${n})`);         // システム在庫(拠点別の合計)
-      for (let j = 0; j < 7; j++) f(k + 1, 23 + j, `${col(15 + j)}${n}-${col(3 + j)}${n}`);
+      formulas.push({ n, c: 2, f: `SUM(P${n}:W${n})`, v: sum(r.s) });       // システム在庫(拠点別の合計)
+      for (let j = 0; j < 7; j++) formulas.push({ n, c: 23 + j, f: `${colName(15 + j)}${n}-${colName(3 + j)}${n}`, v: r.s[j] - r.a[j] });
     }
   });
-  ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 38 : i === 12 ? 26 : 13 }));
-  const note = XLSX.utils.aoa_to_sheet([
+  const widths = head.map((h, i) => i === 1 ? 38 : i === 12 ? 26 : 13);
+  const notes = [
     ['棚卸差異集計 ' + (kind === 1 ? '①奉行在庫基準' : '②システム在庫基準')],
     ['棚卸ID', label], ['奉行基準日', date || '不明'], [],
     ['在庫差異', kind === 1 ? '奉行在庫 − 実在庫合計 − 備考による加減算' : 'システム在庫 − 実在庫合計 − 備考による加減算'],
+    ['実在庫の列', 'D〜K列(見出しが拠点名の列)は、棚卸で報告された実在庫です'],
     ['備考による加減算', '差異のうち備考で説明できる数量を入力(差異と同じ符号。例: 差異+2を「未報告の使用2個」で説明できるなら 2)'],
     ['客先仮倉庫', '客先にある大阪拠点の在庫。現物を数えられないため、実在庫側にもシステム値を入れています'],
-    ['実在庫(未入力の方)', '棚卸が未入力の拠点は、システム在庫のとおりとして集計しています'],
-  ]);
-  note['!cols'] = [{ wch: 22 }, { wch: 90 }];
+    ['実在庫(未入力の方)', '棚卸が未入力の拠点は、システム在庫のとおりとして集計しています']
+  ];
+  const fileName = `${kind === 1 ? '奉行基準' : 'システム基準'}_棚卸差異_${label}.xlsx`;
+
+  if (window.ExcelJS) {
+    const wb = new ExcelJS.Workbook();
+    wb.calcProperties = { fullCalcOnLoad: true };
+    const ws = wb.addWorksheet('差異集計', { views: [{ state: 'frozen', xSplit: 2, ySplit: 1 }] });
+    ws.addTable({
+      name: kind === 1 ? 'Diff_Bugyo' : 'Diff_System', ref: 'A1', headerRow: true,
+      style: { theme: 'TableStyleMedium2', showRowStripes: true },
+      columns: head.map(h => ({ name: h, filterButton: true })),
+      rows: body.length ? body : [Array(head.length).fill(null)]
+    });
+    formulas.forEach(x => { ws.getCell(x.n, x.c + 1).value = { formula: x.f, result: x.v }; });
+    widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    const ns = wb.addWorksheet('説明');
+    notes.forEach(r => ns.addRow(r));
+    ns.getColumn(1).width = 22; ns.getColumn(2).width = 90;
+    const buf = await wb.xlsx.writeBuffer();
+    saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName);
+    return;
+  }
+  // 代替(ExcelJSが使えない場合)
+  const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
+  formulas.forEach(x => { ws[`${colName(x.c)}${x.n}`] = { t: 'n', f: x.f }; });
+  ws['!cols'] = widths.map(w => ({ wch: w }));
+  ws['!autofilter'] = { ref: `A1:${colName(head.length - 1)}${body.length + 1}` };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '差異集計');
-  XLSX.utils.book_append_sheet(wb, note, '説明');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notes), '説明');
   wb.Workbook = { CalcPr: { fullCalcOnLoad: true } };
-  XLSX.writeFile(wb, `${kind === 1 ? '奉行基準' : 'システム基準'}_棚卸差異_${label}.xlsx`);
+  XLSX.writeFile(wb, fileName);
 }
-function downloadInvExcel(kind) {
+async function downloadInvExcel(kind) {
   if (!lastAggregate) return alert('⚠️ 先に「集計する」を実行してください。');
-  exportInvExcel(lastAggregate, kind, bugyoDate, inventoryState.session ? inventoryState.session.id : jstYMD());
+  try { await exportInvExcel(lastAggregate, kind, bugyoDate, inventoryState.session ? inventoryState.session.id : jstYMD()); }
+  catch (e) { console.error(e); alert('⚠️ Excelの出力に失敗しました。'); }
 }
 async function downloadHistoryExcel(id, kind) {
   showLoading('履歴を読み込み中...');
   try {
     const j = await (await fetch(GAS_API_URL + '?action=getInventorySummary&id=' + encodeURIComponent(id))).json();
     if (j.status !== 'success' || !j.summaryJson) return alert('⚠️ 履歴を取得できませんでした。');
-    const s = JSON.parse(j.summaryJson);
-    exportInvExcel(s.rows, kind, s.bugyoDate, id);
-  } finally { hideLoading(); }
+    const sm = JSON.parse(j.summaryJson);
+    await exportInvExcel(sm.rows, kind, sm.bugyoDate, id);
+  } catch (e) { console.error(e); alert('⚠️ Excelの出力に失敗しました。'); }
+  finally { hideLoading(); }
 }
 
 // ---------- システム在庫を実在庫に合わせる ----------
