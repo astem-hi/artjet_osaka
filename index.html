@@ -74,6 +74,7 @@ th{background:#f1f3f5}
   <button class="tab-btn" id="btn-report" onclick="switchTab('report')">📝 作業報告</button>
   <button class="tab-btn" id="btn-stock" onclick="switchTab('stock')">👤 個人在庫</button>
   <button class="tab-btn" id="btn-inventory" onclick="switchTab('inventory')">📦 棚卸</button>
+  <button class="tab-btn" id="btn-scan" onclick="switchTab('scan')">📷 QR移動</button>
 </div>
 
 <!-- タブ1: 棚マップ -->
@@ -297,6 +298,37 @@ th{background:#f1f3f5}
   </div>
 </div>
 
+<!-- タブ6: QR移動 -->
+<div id="tab-scan" class="tab-content">
+  <div class="panel">
+    <div class="section-title"><span>📷 QR・バーコード読取</span><button class="btn btn-sm" id="scanToggle" onclick="toggleScan()">カメラ開始</button></div>
+    <div id="scanReader" style="width:100%;max-width:360px;margin:0 auto;"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;"><input type="text" id="scanManual" placeholder="品番を手入力（例: AJ-5000）" style="margin:0;flex:1;"><button class="btn btn-secondary btn-sm" onclick="scanManualAdd()">読込</button></div>
+    <div class="grid-2col" style="margin-top:8px;">
+      <div><label>実施者 <span style="color:red;">*必須</span></label><select id="scanActor" onchange="try{localStorage.setItem('scan_actor',this.value)}catch(e){}"></select></div>
+      <div><label>読み取り時の動き</label><select id="scanMode"><option value="req">依頼に対応する（✓を付ける）</option><option value="new">新規に移動する（かごに入れる）</option></select></div>
+    </div>
+    <div id="scanMsg" style="font-size:.85rem;font-weight:bold;min-height:1.2em;"></div>
+    <div id="scanPartInfo" style="margin-top:6px;"></div>
+  </div>
+  <div class="panel" id="scanReqPanel" style="display:none;background:#fff3cd;border:1px solid #ffeeba;">
+    <div class="section-title" style="color:#856404;"><span>📋 未対応の依頼（出庫して✓を付けてください）</span></div>
+    <div id="scanReqList"></div>
+  </div>
+  <div class="panel">
+    <div class="section-title"><span>🛒 新規に移動する部品</span><button class="btn btn-secondary btn-sm" onclick="scanCart=[];renderScanCart();">空にする</button></div>
+    <div id="scanCartList"></div>
+    <div class="grid-2col" style="margin-top:8px;">
+      <div><label>移動元</label><select id="scanSrc"></select></div>
+      <div><label>移動先</label><select id="scanDst" onchange="renderScanCart()"></select></div>
+    </div>
+    <div id="scanCustBox" style="display:none;">
+      <div class="grid-2col"><div><label>お客様名 <span style="color:red;">*必須</span></label><input type="text" id="scanCust" placeholder="お客様名"></div><div><label>受取責任者</label><select id="scanReceiver"></select></div></div>
+    </div>
+    <button class="btn btn-success" id="scanExecBtn" onclick="scanExecute()">✅ この内容で移動する</button>
+  </div>
+</div>
+
 <!-- ===== モーダル類 ===== -->
 
 <!-- 棚卸入力 -->
@@ -409,6 +441,7 @@ th{background:#f1f3f5}
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 // ============================================================
 // 第3部: 共通部品・データ取得・棚マップ
@@ -544,6 +577,8 @@ function switchTab(tabId) {
   try { localStorage.setItem('active_tab', tabId); } catch (e) {}
   if (tabId === 'stock') { renderStockTable(); renderUnprocessedLists(); renderTempCustomerStock(); renderDiffLogs(); }
   if (tabId === 'inventory') renderInventoryTab();
+  if (tabId !== 'scan') stopScan();
+  if (tabId === 'scan') renderScanTab();
   if (tabId === 'report') { renderUnprocessedLists(); refreshReportSourceSelects(); }
 }
 
@@ -597,7 +632,7 @@ async function fetchAllDataFromGAS() {
 }
 function renderAll() {
   handleMapSearch(); renderStockTable(); renderUnprocessedLists(); renderTempCustomerStock();
-  renderDiffLogs(); renderInventoryTab(); refreshReportSourceSelects();
+  renderDiffLogs(); renderInventoryTab(); refreshReportSourceSelects(); renderScanTab();
 }
 function parseStockData(rows) {
   return rows.map((o, i) => ({
@@ -799,6 +834,7 @@ function generateMoveText() {
   else if (destType === '大阪事務所') { destName = '大阪事務所'; action = '発送'; }
 
   const src = $v('moveSourceUser');
+  const pickNote = (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) ? '※システム登録済みです。出庫後は「QR移動」タブの「依頼の対応」で✓をお願いします。\n' : '';
   let head = 'お疲れ様です。倉庫移動をお願いいたします。', note = '倉庫移動扱いでお願いいたします。';
   if (type === MOVE_TYPE.HEAD_CLEANER) { head = 'お疲れ様です。在庫落とし処理をお願いいたします。'; note = '在庫落とし扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.SALE) { head = 'お疲れ様です。通常販売で出荷をお願いいたします。'; note = '通常販売扱いでお願いいたします。'; }
@@ -806,7 +842,7 @@ function generateMoveText() {
   else if (type === MOVE_TYPE.SELL_ONLY) { head = `お疲れ様です。${src}所有の在庫から売り立てで出荷をお願いいたします。`; note = '売り立て処理扱いでお願いいたします。'; }
 
   document.getElementById('movePreview').innerText =
-    `${head}\n\n${itemsText}\n${sDate}出荷、${aDate}着にて${destName}へ${action}お願いいたします。\n${note}\n${yashiro}よろしくお願いいたします。${remarksText}`;
+    `${head}\n\n${itemsText}\n${sDate}出荷、${aDate}着にて${destName}へ${action}お願いいたします。\n${note}\n${pickNote}${yashiro}よろしくお願いいたします。${remarksText}`;
 }
 
 // ---- 送信 ----
@@ -838,6 +874,10 @@ async function copyMoveTextAndSet() {
     deltas = items.map(i => ({ partId: findPartByText(i.part).id, user: sourceUser, delta: -i.qty }));
   }
 
+  if (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) {
+    const dups = findDuplicateMoves(customerName, items);
+    if (dups.length && !confirm('同じお客様宛に、同じ部品の手配がすでにあります:\n' + dups.join('\n') + '\n追加で手配しますか？')) return;
+  }
   copyText(document.getElementById('movePreview').innerText);   // 押した直後にコピー(iPhone対策)
 
   moveSubmitting = true;
@@ -857,7 +897,7 @@ async function copyMoveTextAndSet() {
         destination: destType === '自由記述' ? customerName : destType,
         receiver: $v('moveReceiver') || sourceUser, sourceUser: type === MOVE_TYPE.PARTS_ONLY ? sourceUser : '',
         instructionDate: jstYMD().replace(/-/g, '/'), arrivalDate: getEffectiveArrivalDate(),
-        itemsJson: JSON.stringify(items), status: 'pending'
+        itemsJson: JSON.stringify(items), status: 'pending', picked: '{}'   // '{}' = 出庫の確認(✓)待ちの依頼
       };
       let ok = false;
       try { const j = await postGAS(rec); ok = j.status === 'success'; } catch (e) { console.error(e); }
@@ -1859,6 +1899,162 @@ async function closeInventory() {
   } finally { hideLoading(); }
 }
 
+
+// ============================================================
+// 第8部: QR・バーコード読取による移動
+//  ・コードには品番だけを入れる(例: AJ-5000)。カメラはスマホ(iPhoneのSafari対応)
+//  ・「依頼に対応する」: 手配済みの依頼の部品に✓を付ける(在庫は動かさない=二重にならない)
+//  ・「新規に移動する」: かごに入れて、個人在庫へ / お客様仮倉庫へ移す(誰が操作したかをログに残す)
+// ============================================================
+const $e = id => document.getElementById(id);
+const pickKey = s => idKey(String(s ?? '').split(' ')[0]);
+let scanner = null, scanCool = {}, scanCart = [], scanBusy = false;
+
+function partById(text) { const k = pickKey(text); return globalPartsData.find(p => idKey(p.id) === k); }
+function pickedOf(m) { try { return JSON.parse(m.picked || '{}') || {}; } catch (e) { return {}; } }
+function isPickDone(m) { const pk = pickedOf(m); return parseItems(m).every(i => pk[pickKey(i.part)]); }
+// 出庫の確認待ちの依頼: 対応状況('picked')が入っていて、全部の品目に✓が付いていないもの(過去の手配は対象外)
+function unfulfilledMoves() { return pendingMoves.filter(m => m.status === 'pending' && String(m.picked || '').trim() && !isPickDone(m)); }
+// 同じお客様宛に、同じ部品の手配(手配中)がすでにあるか
+function findDuplicateMoves(customer, items) {
+  const ids = new Set(items.map(i => pickKey(i.part))), out = [];
+  pendingMoves.filter(m => m.status === 'pending' && nz(m.customer) === nz(customer)).forEach(m =>
+    parseItems(m).forEach(i => { if (ids.has(pickKey(i.part))) out.push(`${m.customer}宛: ${i.part} × ${i.qty}（指示日 ${m.instructionDate}）`); }));
+  return out;
+}
+function scanMsg(t, bad) { const el = $e('scanMsg'); el.textContent = t; el.style.color = bad ? '#d9534f' : '#28a745'; }
+
+// ---- カメラ ----
+async function toggleScan() { if (scanner) await stopScan(); else await startScan(); }
+async function startScan() {
+  if (!window.Html5Qrcode) return alert('カメラの読み取り部品を読み込めませんでした。品番の手入力をお使いください。');
+  scanner = new Html5Qrcode('scanReader');
+  try {
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, onScanCode, () => {});
+    $e('scanToggle').innerText = 'カメラ停止';
+  } catch (e) { console.error(e); scanner = null; alert('カメラを開始できませんでした。ブラウザのカメラの許可を確認してください。'); }
+}
+async function stopScan() {
+  if (!scanner) return;
+  try { await scanner.stop(); scanner.clear(); } catch (e) {}
+  scanner = null; const b = $e('scanToggle'); if (b) b.innerText = 'カメラ開始';
+}
+function onScanCode(text) {
+  const now = Date.now();
+  if (scanCool[text] && now - scanCool[text] < 2000) return;     // 同じコードを続けて拾わない(数量の誤加算を防ぐ)
+  scanCool[text] = now;
+  if (navigator.vibrate) navigator.vibrate(60);
+  handleScanned(text);
+}
+function scanManualAdd() { const v = $e('scanManual').value.trim(); if (v) { handleScanned(v); $e('scanManual').value = ''; } }
+
+function handleScanned(text) {
+  const p = partById(text);
+  if (!p) return scanMsg(`登録されていないコードです: ${text}`, true);
+  showScanPart(p);
+  if ($v('scanMode') === 'req') pickFromScan(p); else { addToCart(p); scanMsg(`🛒 ${p.id} をかごに入れました`); }
+}
+function showScanPart(p) {
+  const temp = getCustomerTempStock()[p.id] || 0;
+  $e('scanPartInfo').innerHTML = `<div style="background:#f8f9fa;border:1px solid #dcdfe6;border-radius:8px;padding:8px;"><b>${esc(p.id)} ${esc(p.name)}</b><br><span style="font-size:.78rem;color:#666;">棚: ${esc(p.location) || '-'}</span>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:.8rem;">${ALL_TARGETS.map(t => `<span style="background:#fff;border:1px solid #ccc;border-radius:12px;padding:2px 8px;">${t}: <b style="${getStock(p, t) < 0 ? 'color:#ff3b30' : ''}">${getStock(p, t)}</b></span>`).join('')}<span style="background:#e8f4f8;border:1px solid #b8daff;border-radius:12px;padding:2px 8px;">客先仮倉庫: <b>${temp}</b></span></div></div>`;
+}
+
+// ---- 依頼の対応(✓) ----
+function renderScanReqs() {
+  const list = unfulfilledMoves(), panel = $e('scanReqPanel'), box = $e('scanReqList');
+  panel.style.display = list.length ? 'block' : 'none'; box.innerHTML = '';
+  list.forEach(m => {
+    const pk = pickedOf(m), div = document.createElement('div');
+    div.className = 'unproc-card'; div.style.background = '#fff';
+    div.innerHTML = `<div><b>${esc(m.customer)}</b> <span style="font-size:.75rem;">(指示日 ${esc(m.instructionDate)} / 責任者 ${esc(m.receiver)})</span></div>` +
+      parseItems(m).map(i => { const d = pk[pickKey(i.part)];
+        return `<div class="dynamic-row" style="margin:4px 0;"><span style="flex:1;font-size:.85rem;">${d ? '✅' : '⬜'} ${esc(i.part)} × ${i.qty}${d ? `<span style="font-size:.7rem;color:#28a745;"> （${esc(d.by)} ${esc(d.at)}）</span>` : ''}</span>${d ? '' : `<button class="btn btn-secondary btn-sm" data-k="${esc(pickKey(i.part))}">手動で✓</button>`}</div>`; }).join('');
+    div.querySelectorAll('button[data-k]').forEach(b => { b.onclick = () => pickItem(m, b.dataset.k); });
+    box.appendChild(div);
+  });
+}
+async function pickItem(m, key) {
+  const actor = $v('scanActor'); if (!actor) return alert('⚠️ 実施者を選択してください。');
+  const pk = pickedOf(m); if (pk[key]) return;
+  pk[key] = { by: actor, at: jstNowStr() }; m.picked = JSON.stringify(pk);
+  renderScanReqs();
+  try {
+    const j = await postGAS({ action: 'savePending', id: m.id, picked: m.picked });
+    if (j.status !== 'success') throw new Error(j.message);
+    if (isPickDone(m)) {
+      scanMsg(`✅ 「${m.customer}」宛の依頼は、すべて出庫済みになりました`);
+      postGAS({ action: 'saveMoveLog', time: jstNowStr(), actor, kind: '依頼の対応完了', from: m.sourceUser || '', to: m.customer, customer: m.customer, itemsJson: m.itemsJson, ref: m.id }).catch(() => {});
+    }
+  } catch (e) { console.error(e); alert('⚠️ ✓の保存に失敗しました。通信を確認して、もう一度お試しください。'); await fetchAllDataFromGAS(); }
+}
+function pickFromScan(p) {
+  const key = pickKey(p.id), actor = $v('scanActor');
+  if (!actor) return scanMsg('⚠️ 先に実施者を選択してください', true);
+  const m = unfulfilledMoves().find(x => !pickedOf(x)[key] && parseItems(x).some(i => pickKey(i.part) === key));
+  if (!m) return scanMsg(`${p.id}: 未対応の依頼はありません（依頼とは別に移動する場合は「新規に移動する」に切り替えてください）`, true);
+  scanMsg(`✓ ${p.id}（${m.customer}宛）`); pickItem(m, key);
+}
+
+// ---- 新規に移動する(かご) ----
+function addToCart(p) {
+  const c = scanCart.find(x => x.id === p.id);
+  if (c) c.qty++; else scanCart.push({ id: p.id, name: p.name, qty: 1 });
+  renderScanCart();
+}
+function renderScanCart() {
+  const box = $e('scanCartList');
+  box.innerHTML = scanCart.length ? '' : '<div style="color:#888;font-size:.85rem;">読み取った部品がここに入ります。</div>';
+  scanCart.forEach((c, i) => {
+    const row = document.createElement('div'); row.className = 'dynamic-row';
+    row.innerHTML = `<span style="flex:2;font-size:.85rem;">${esc(c.id)} ${esc(c.name)}</span><input type="number" min="1" value="${c.qty}" style="flex:1;margin:0;"><button class="btn btn-danger btn-sm">削除</button>`;
+    row.querySelector('input').oninput = e => { c.qty = Number(e.target.value) || 0; };
+    row.querySelector('button').onclick = () => { scanCart.splice(i, 1); renderScanCart(); };
+    box.appendChild(row);
+  });
+  $e('scanCustBox').style.display = $v('scanDst') === 'CUST' ? 'block' : 'none';
+}
+function renderScanTab() {
+  if (!$e('scanActor')) return;
+  const fill = (id, opts, keep) => { const el = $e(id), cur = el.value; if (!el.options.length) { el.innerHTML = opts; el.value = keep || el.options[0].value; } else el.value = cur; };
+  const pers = PERSONS.map(p => `<option value="${p}">${p}</option>`).join(''), all = ALL_TARGETS.map(t => `<option value="${t}">${t}</option>`).join('');
+  let saved = ''; try { saved = localStorage.getItem('scan_actor') || ''; } catch (e) {}
+  fill('scanActor', '<option value="" disabled>選択してください</option>' + pers, saved || '');
+  fill('scanSrc', all, '大阪事務所'); fill('scanDst', all + '<option value="CUST">🏢 お客様仮倉庫へ</option>', '平田'); fill('scanReceiver', pers);
+  if (!$e('scanActor').value) $e('scanActor').selectedIndex = 0;
+  renderScanReqs(); renderScanCart();
+}
+async function scanExecute() {
+  if (scanBusy) return;
+  const actor = $v('scanActor'), src = $v('scanSrc'), dst = $v('scanDst'), cust = dst === 'CUST';
+  if (!actor) return alert('⚠️ 実施者を選択してください。');
+  const items = scanCart.filter(c => c.qty > 0).map(c => ({ part: `${c.id} ${c.name}`, qty: c.qty }));
+  if (!items.length) return alert('⚠️ 移動する部品を読み取ってください。');
+  if (scanCart.some(c => !(c.qty > 0) || !Number.isInteger(c.qty))) return alert('⚠️ 数量は1以上の整数にしてください。');
+  if (!cust && dst === src) return alert('⚠️ 移動元と移動先が同じです。');
+  const custName = $v('scanCust').trim();
+  if (cust && !custName) return alert('⚠️ お客様名を入力してください。');
+  if (cust) { const d = findDuplicateMoves(custName, items); if (d.length && !confirm('同じお客様宛に、同じ部品の手配がすでにあります:\n' + d.join('\n') + '\n追加で移動しますか？')) return; }
+  const sh = checkStockShortage(items.map(i => ({ name: i.part, qty: i.qty, source: src })));
+  if (sh.length && !confirm('移動元の在庫が不足し、マイナスになります。続行しますか？\n' + sh.map(s => `${s.partName}: ${s.currentStock} → ${s.afterStock}`).join('\n'))) return;
+  const deltas = [];
+  items.forEach(i => { const id = partById(i.part).id; deltas.push({ partId: id, user: src, delta: -i.qty }); if (!cust) deltas.push({ partId: id, user: dst, delta: i.qty }); });
+  scanBusy = true; $e('scanExecBtn').disabled = true; showLoading('移動中...');
+  try {
+    if (!(await applyDeltas(deltas))) return;
+    const ref = 'MOVE-' + Date.now(), now = jstNowStr();
+    if (cust) {
+      const picked = {}; items.forEach(i => { picked[pickKey(i.part)] = { by: actor, at: now }; });
+      let ok = false;
+      try { ok = (await postGAS({ action: 'savePending', id: ref, type: MOVE_TYPE.PARTS_ONLY, customer: custName, destination: custName, receiver: $v('scanReceiver'), sourceUser: src, instructionDate: jstYMD().replace(/-/g, '/'), arrivalDate: jstYMD(), itemsJson: JSON.stringify(items), status: 'pending', picked: JSON.stringify(picked) })).status === 'success'; } catch (e) {}
+      if (!ok) { await applyDeltas(deltas.map(d => ({ ...d, delta: -d.delta }))); return alert('⚠️ 保存に失敗したため、在庫を元に戻しました。もう一度お試しください。'); }
+    }
+    postGAS({ action: 'saveMoveLog', time: now, actor, kind: cust ? '客先仮倉庫へ' : '在庫移動', from: src, to: cust ? custName : dst, customer: custName, itemsJson: JSON.stringify(items), ref }).catch(() => {});
+    scanCart = []; $e('scanCust').value = '';
+    alert(cust ? `✅ ${src} から お客様仮倉庫（${custName}）へ移動しました。作業報告の「移動手配済みリスト」から選べます。` : `✅ ${src} から ${dst} へ移動しました。`);
+    await fetchAllDataFromGAS();
+  } finally { scanBusy = false; $e('scanExecBtn').disabled = false; hideLoading(); }
+}
 </script>
 </body>
 </html>
