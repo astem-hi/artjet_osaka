@@ -103,6 +103,7 @@ th{background:#f1f3f5}
     <label>依頼種別</label>
     <select id="moveType" onchange="onMoveTypeChange(); saveDraft('move');">
       <option value="倉庫移動">倉庫移動</option>
+      <option value="大阪事務所から他拠点へ（倉庫移動）">大阪事務所から他拠点へ（倉庫移動）</option>
       <option value="通常販売で出荷">通常販売で出荷</option>
       <option value="大阪事務所在庫から発送（部品移動のみ）">大阪事務所在庫から発送（部品移動のみ）</option>
       <option value="大阪事務所在庫から出荷（売り立て処理のみ）">大阪事務所在庫から出荷（売り立て処理のみ）</option>
@@ -323,7 +324,7 @@ th{background:#f1f3f5}
       <div><label>移動先</label><select id="scanDst" onchange="renderScanCart()"></select></div>
     </div>
     <div id="scanCustBox" style="display:none;">
-      <div class="grid-2col"><div><label>お客様名 <span style="color:red;">*必須</span></label><input type="text" id="scanCust" placeholder="お客様名"></div><div><label>受取責任者</label><select id="scanReceiver"></select></div></div>
+      <div class="grid-2col"><div><label><span id="scanCustLabel">お客様名</span> <span style="color:red;">*必須</span></label><input type="text" id="scanCust" placeholder="名称を入力"></div><div id="scanRecvWrap"><label>受取責任者</label><select id="scanReceiver"></select></div></div>
     </div>
     <button class="btn btn-success" id="scanExecBtn" onclick="scanExecute()">✅ この内容で移動する</button>
   </div>
@@ -454,8 +455,9 @@ const STOCK_KEYS = ['stock_osaka', 'stock_hirata', 'stock_yamamoto', 'stock_muka
 const STOCK_KEY_OF = Object.fromEntries(ALL_TARGETS.map((t, i) => [t, STOCK_KEYS[i]]));
 const MOVE_TYPE = {
   WAREHOUSE: '倉庫移動', SALE: '通常販売で出荷', PARTS_ONLY: '大阪事務所在庫から発送（部品移動のみ）',
-  SELL_ONLY: '大阪事務所在庫から出荷（売り立て処理のみ）', HEAD_CLEANER: 'ヘッドクリーナー在庫落とし'
+  SELL_ONLY: '大阪事務所在庫から出荷（売り立て処理のみ）', HEAD_CLEANER: 'ヘッドクリーナー在庫落とし', TRANSFER_OUT: '大阪事務所から他拠点へ（倉庫移動）'
 };
+const isTransferOut = m => m.type === MOVE_TYPE.TRANSFER_OUT;   // 他拠点へ出す依頼(大阪の在庫ではなくなるので、仮倉庫・作業報告には出さない)
 
 // ---- 状態 ----
 let globalPartsData = [];
@@ -535,7 +537,7 @@ function getStock(part, user) { return Number(part[STOCK_KEY_OF[user]]) || 0; }
 // 客先仮倉庫: 手配中(pending)の品目の合計 { 品番: 数量 }
 function getCustomerTempStock() {
   const map = {};
-  pendingMoves.filter(m => m.status === 'pending').forEach(m => {
+  pendingMoves.filter(m => m.status === 'pending' && !isTransferOut(m)).forEach(m => {
     parseItems(m).forEach(it => { const f = findPartByText(it.part); if (f) map[f.id] = (map[f.id] || 0) + Number(it.qty); });
   });
   return map;
@@ -779,7 +781,7 @@ function getEffectiveArrivalDate() { const v = $v('moveArrivalCustom'); return (
 function onMoveTypeChange() {
   const type = $v('moveType'), dest = document.getElementById('moveDestType'), box = document.getElementById('moveItemsContainer');
   document.getElementById('receiverSection').style.display = (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) ? 'block' : 'none';
-  document.getElementById('moveSourceSection').style.display = (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY) ? 'block' : 'none';
+  document.getElementById('moveSourceSection').style.display = (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT) ? 'block' : 'none';
   if (type === MOVE_TYPE.HEAD_CLEANER) {
     box.innerHTML = ''; addMoveItemRow('AJ-4233', 10); document.getElementById('addItemBtn').style.display = 'none';
   } else {
@@ -788,12 +790,15 @@ function onMoveTypeChange() {
   }
   if (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY) {
     dest.innerHTML = '<option value="自由記述">お客様名（自由記述）</option>'; dest.value = '自由記述';
+  } else if (type === MOVE_TYPE.TRANSFER_OUT) {
+    dest.innerHTML = '<option value="名古屋">名古屋</option><option value="東京">東京</option><option value="自由記述">その他（自由記述）</option>'; dest.value = '名古屋';
   } else if (type === MOVE_TYPE.SALE) {
     dest.innerHTML = '<option value="自由記述" selected>お客様名（自由記述）</option><option value="松井色素">松井色素</option>';
   } else {
     dest.innerHTML = '<option value="大阪事務所">大阪事務所</option><option value="松井色素">松井色素</option><option value="自由記述">お客様名（自由記述）</option>';
   }
   document.getElementById('moveSubmitBtn').innerText = moveSubmitLabel(type);
+  document.getElementById('moveDestCustom').placeholder = type === MOVE_TYPE.TRANSFER_OUT ? '送り先を入力 (必須)' : 'お客様名を入力 (必須)';
   updateMoveDest();
 }
 function updateMoveDest() {
@@ -816,7 +821,7 @@ function generateMoveText() {
   document.querySelectorAll('#moveItemsContainer .dynamic-row').forEach(row => {
     const name = row.querySelector('.move-part-search').value.trim();
     const q = row.querySelector('.move-part-qty') || row.querySelector('.move-part-qty-input');
-    if (name) list.push({ id: name.split(' ')[0] || '', text: `・${name} × ${q ? q.value : ''}\n` });
+    if (name) list.push({ id: name.split(' ')[0] || '', text: `・${name} × ${q ? q.value : ''}\n`, plain: `${name}×${q ? q.value : ''}\n` });
   });
   list.sort((a, b) => a.id.localeCompare(b.id, 'ja', { numeric: true }));
   const itemsText = list.map(i => i.text).join('');
@@ -834,13 +839,18 @@ function generateMoveText() {
   else if (destType === '大阪事務所') { destName = '大阪事務所'; action = '発送'; }
 
   const src = $v('moveSourceUser');
-  const pickNote = (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) ? '※システム登録済みです。出庫後は「QR移動」タブの「依頼の対応」で✓をお願いします。\n' : '';
+  const pickNote = (type === MOVE_TYPE.PARTS_ONLY) ? '※システム登録済みです。出庫後は「QR移動」タブの「依頼の対応」で✓をお願いします。\n' : '';
   let head = 'お疲れ様です。倉庫移動をお願いいたします。', note = '倉庫移動扱いでお願いいたします。';
   if (type === MOVE_TYPE.HEAD_CLEANER) { head = 'お疲れ様です。在庫落とし処理をお願いいたします。'; note = '在庫落とし扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.SALE) { head = 'お疲れ様です。通常販売で出荷をお願いいたします。'; note = '通常販売扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.PARTS_ONLY) { head = `お疲れ様です。${src}所有の在庫から部品発送をお願いいたします。`; note = '部品移動扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.SELL_ONLY) { head = `お疲れ様です。${src}所有の在庫から売り立てで出荷をお願いいたします。`; note = '売り立て処理扱いでお願いいたします。'; }
 
+  if (type === MOVE_TYPE.TRANSFER_OUT) {
+    const to = destType === '自由記述' ? ($v('moveDestCustom').trim() || '（送り先未入力）') : destType, act = destType === '自由記述' ? '直送' : '発送';
+    document.getElementById('movePreview').innerText = `お疲れ様です。大阪事務所から${to}へ倉庫移動をお願いいたします。\n\n${list.map(i => i.plain).join('')}\n${sDate}出荷、${aDate}着にて${to}へ${act}お願いいたします。\n倉庫移動扱いでお願いいたします。\nよろしくお願いいたします。\n\n不明点ありましたらお知らせください。${remarksText}`;
+    return;
+  }
   document.getElementById('movePreview').innerText =
     `${head}\n\n${itemsText}\n${sDate}出荷、${aDate}着にて${destName}へ${action}お願いいたします。\n${note}\n${pickNote}${yashiro}よろしくお願いいたします。${remarksText}`;
 }
@@ -850,7 +860,7 @@ async function copyMoveTextAndSet() {
   if (moveSubmitting) return;
   const type = $v('moveType'), destType = $v('moveDestType');
   const needReceiver = type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY;
-  const needSource = type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY;
+  const needSource = type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT;
   const stockType = type === MOVE_TYPE.WAREHOUSE || needSource;   // 部品を正確に特定する必要がある種別
 
   if (needReceiver && !$v('moveReceiver')) { alert('⚠️ 受取責任者を選択してください。'); document.getElementById('moveReceiver').focus(); return; }
@@ -874,7 +884,7 @@ async function copyMoveTextAndSet() {
     deltas = items.map(i => ({ partId: findPartByText(i.part).id, user: sourceUser, delta: -i.qty }));
   }
 
-  if (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) {
+  if (type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT) {
     const dups = findDuplicateMoves(customerName, items);
     if (dups.length && !confirm('同じお客様宛に、同じ部品の手配がすでにあります:\n' + dups.join('\n') + '\n追加で手配しますか？')) return;
   }
@@ -895,9 +905,9 @@ async function copyMoveTextAndSet() {
       const rec = {
         action: 'savePending', id: getMoveId(), type, customer: customerName,
         destination: destType === '自由記述' ? customerName : destType,
-        receiver: $v('moveReceiver') || sourceUser, sourceUser: type === MOVE_TYPE.PARTS_ONLY ? sourceUser : '',
+        receiver: $v('moveReceiver') || sourceUser, sourceUser: (type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT) ? sourceUser : '',
         instructionDate: jstYMD().replace(/-/g, '/'), arrivalDate: getEffectiveArrivalDate(),
-        itemsJson: JSON.stringify(items), status: 'pending', picked: '{}'   // '{}' = 出庫の確認(✓)待ちの依頼
+        itemsJson: JSON.stringify(items), status: 'pending', picked: (type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT) ? '{}' : ''   // '{}' = 出庫の確認(✓)待ちの依頼
       };
       let ok = false;
       try { const j = await postGAS(rec); ok = j.status === 'success'; } catch (e) { console.error(e); }
@@ -906,7 +916,7 @@ async function copyMoveTextAndSet() {
         alert('⚠️ 手配の保存に失敗しました（在庫は元に戻しました）。もう一度お試しください。');
         return;
       }
-      alert('📋 文章をコピーし、客先仮倉庫（移動中）にセットしました！作業報告の「移動手配済みリスト」から選べます。');
+      alert(type === MOVE_TYPE.TRANSFER_OUT ? `📋 文章をコピーし、${sourceUser}の在庫から減算しました。出庫の確認待ち（「QR移動」タブ）に登録しています。` : '📋 文章をコピーし、客先仮倉庫（移動中）にセットしました！作業報告の「移動手配済みリスト」から選べます。');
     }
     currentMoveId = null;
     resetMoveFormSilently();
@@ -991,7 +1001,7 @@ let pendingReportSaveData = null;
 let pendingDefectReplenishQueue = [];
 let reportSubmitting = false;
 const isBaseDest = m => m.destination === '大阪事務所' || m.destination === '松井色素';   // 拠点宛(入荷処理の対象)
-const customerMoves = () => pendingMoves.filter(m => m.status === 'pending' && !isBaseDest(m));   // 客先宛(作業報告の対象)
+const customerMoves = () => pendingMoves.filter(m => m.status === 'pending' && !isBaseDest(m) && !isTransferOut(m));   // 客先宛(作業報告の対象)
 
 // ---- 報告者・持出元の選択肢 ----
 function onReporterChange() {
@@ -1029,13 +1039,22 @@ function onPartSourceChange(sel) {
 }
 
 // ---- 機器セクション・部品行 ----
+// 種別が「その他」のときは、自由記述した内容を種別として使う
+function machineTypeOf(sec) {
+  const t = sec.querySelector('.rep-m-type').value, o = sec.querySelector('.rep-m-type-other').value.trim();
+  return (t === 'その他' && o) ? o : t;
+}
+function onMachineTypeChange(sel) {
+  sel.closest('.machine-section').querySelector('.rep-m-type-other').style.display = sel.value === 'その他' ? 'block' : 'none';
+  generateReportText(); saveDraft('report');
+}
 function addMachineSection() {
   const div = document.createElement('div');
   div.className = 'shelf-group machine-section';
   div.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b>機器別作業内容</b><button class="btn btn-danger btn-sm" onclick="this.closest('.machine-section').remove(); generateReportText(); saveDraft('report');">削除</button></div>
     <div class="grid-2col">
-      <div><label>種別</label><select class="rep-m-type" onchange="generateReportText(); saveDraft('report');"><option value="プリンター">プリンター</option><option value="ドライヤー">ドライヤー</option><option value="吸煙機">吸煙機</option><option value="その他">その他</option></select></div>
+      <div><label>種別</label><select class="rep-m-type" onchange="onMachineTypeChange(this)"><option value="プリンター">プリンター</option><option value="ドライヤー">ドライヤー</option><option value="吸煙機">吸煙機</option><option value="その他">その他</option></select><input type="text" class="rep-m-type-other" placeholder="種別を自由記述（例: 乾燥機）" style="display:none;margin-top:6px;" oninput="generateReportText(); saveDraft('report');"></div>
       <div><label>号機 / 機器名</label><input type="text" class="rep-m-name" placeholder="例: 1号機" oninput="generateReportText(); saveDraft('report');"></div>
     </div>
     <label>内容（改行可）</label><textarea class="rep-m-content" placeholder="作業内容を入力" rows="2" oninput="generateReportText(); saveDraft('report');"></textarea>
@@ -1106,7 +1125,7 @@ function populateReportDropdown(listEl, kw) {
 function generateReportText() {
   let text = `${$v('repDate')} 作業報告\n\n`;
   document.querySelectorAll('.machine-section').forEach(sec => {
-    const type = sec.querySelector('.rep-m-type').value, name = sec.querySelector('.rep-m-name').value.trim();
+    const type = machineTypeOf(sec), name = sec.querySelector('.rep-m-name').value.trim();
     const content = sec.querySelector('.rep-m-content').value.trim(), action = sec.querySelector('.rep-m-action').value.trim(), remarks = sec.querySelector('.rep-m-remarks').value.trim();
     text += name ? `○${name}${type}\n` : `○${type}\n`;
     if (content) text += `内容: ${content}\n`;
@@ -1164,7 +1183,7 @@ function gatherReport() {
       else { if (!findPartByText(name)) unknown.push(name); used.push({ name, qty, source, isDefect: true }); }
     });
     details.push({
-      type: sec.querySelector('.rep-m-type').value, name: sec.querySelector('.rep-m-name').value.trim(),
+      type: machineTypeOf(sec), name: sec.querySelector('.rep-m-name').value.trim(),
       content: sec.querySelector('.rep-m-content').value.trim(), action: sec.querySelector('.rep-m-action').value.trim(),
       remarks: sec.querySelector('.rep-m-remarks').value.trim(), parts
     });
@@ -1405,7 +1424,7 @@ function renderStockTable() {
 // ---- 客先仮倉庫(手配中の部品) ----
 function renderTempCustomerStock() {
   const panel = document.getElementById('tempCustomerStockPanel'), list = document.getElementById('tempCustomerStockList');
-  const moves = pendingMoves.filter(m => m.status === 'pending');
+  const moves = pendingMoves.filter(m => m.status === 'pending' && !isTransferOut(m));
   panel.style.display = moves.length ? 'block' : 'none'; list.innerHTML = '';
   moves.forEach(m => {
     const div = document.createElement('div'); div.className = 'unproc-card'; div.style.background = '#fff';
@@ -1969,7 +1988,8 @@ function renderScanReqs() {
     div.className = 'unproc-card'; div.style.background = '#fff';
     div.innerHTML = `<div><b>${esc(m.customer)}</b> <span style="font-size:.75rem;">(指示日 ${esc(m.instructionDate)} / 責任者 ${esc(m.receiver)})</span></div>` +
       parseItems(m).map(i => { const d = pk[pickKey(i.part)];
-        return `<div class="dynamic-row" style="margin:4px 0;"><span style="flex:1;font-size:.85rem;">${d ? '✅' : '⬜'} ${esc(i.part)} × ${i.qty}${d ? `<span style="font-size:.7rem;color:#28a745;"> （${esc(d.by)} ${esc(d.at)}）</span>` : ''}</span>${d ? '' : `<button class="btn btn-secondary btn-sm" data-k="${esc(pickKey(i.part))}">手動で✓</button>`}</div>`; }).join('');
+        return `<div class="dynamic-row" style="margin:4px 0;"><span style="flex:1;font-size:.85rem;">${d ? '✅' : '⬜'} ${esc(i.part)} × ${i.qty}${d ? `<span style="font-size:.7rem;color:#28a745;"> （${esc(d.by)} ${esc(d.at)}）</span>` : ''}</span>${d ? '' : `<button class="btn btn-secondary btn-sm" data-k="${esc(pickKey(i.part))}">手動で✓</button>`}</div>`; }).join('') + '<div style="margin-top:6px;"><button class="btn btn-danger btn-sm" data-cancel="1">依頼を取り消す（在庫を戻す）</button></div>';
+    div.querySelector('button[data-cancel]').onclick = () => skipPending(m.id);
     div.querySelectorAll('button[data-k]').forEach(b => { b.onclick = () => pickItem(m, b.dataset.k); });
     box.appendChild(div);
   });
@@ -1984,6 +2004,7 @@ async function pickItem(m, key) {
     if (j.status !== 'success') throw new Error(j.message);
     if (isPickDone(m)) {
       scanMsg(`✅ 「${m.customer}」宛の依頼は、すべて出庫済みになりました`);
+      if (isTransferOut(m)) updatePendingStatus(m.id, 'processed', true);   // 他拠点への出庫は、✓が揃えば完了
       postGAS({ action: 'saveMoveLog', time: jstNowStr(), actor, kind: '依頼の対応完了', from: m.sourceUser || '', to: m.customer, customer: m.customer, itemsJson: m.itemsJson, ref: m.id }).catch(() => {});
     }
   } catch (e) { console.error(e); alert('⚠️ ✓の保存に失敗しました。通信を確認して、もう一度お試しください。'); await fetchAllDataFromGAS(); }
@@ -2012,7 +2033,10 @@ function renderScanCart() {
     row.querySelector('button').onclick = () => { scanCart.splice(i, 1); renderScanCart(); };
     box.appendChild(row);
   });
-  $e('scanCustBox').style.display = $v('scanDst') === 'CUST' ? 'block' : 'none';
+  const dst = $v('scanDst');
+  $e('scanCustBox').style.display = (dst === 'CUST' || dst === 'OUT:その他') ? 'block' : 'none';
+  $e('scanCustLabel').textContent = dst === 'CUST' ? 'お客様名' : '送り先名';
+  $e('scanRecvWrap').style.display = dst === 'CUST' ? 'block' : 'none';
 }
 function renderScanTab() {
   if (!$e('scanActor')) return;
@@ -2020,25 +2044,26 @@ function renderScanTab() {
   const pers = PERSONS.map(p => `<option value="${p}">${p}</option>`).join(''), all = ALL_TARGETS.map(t => `<option value="${t}">${t}</option>`).join('');
   let saved = ''; try { saved = localStorage.getItem('scan_actor') || ''; } catch (e) {}
   fill('scanActor', '<option value="" disabled>選択してください</option>' + pers, saved || '');
-  fill('scanSrc', all, '大阪事務所'); fill('scanDst', all + '<option value="CUST">🏢 お客様仮倉庫へ</option>', '平田'); fill('scanReceiver', pers);
+  fill('scanSrc', all, '大阪事務所'); fill('scanDst', all + '<option value="CUST">🏢 お客様仮倉庫へ</option><option value="OUT:名古屋">📦 名古屋へ（他拠点）</option><option value="OUT:東京">📦 東京へ（他拠点）</option><option value="OUT:その他">📦 その他の拠点へ（名称入力）</option>', '平田'); fill('scanReceiver', pers);
   if (!$e('scanActor').value) $e('scanActor').selectedIndex = 0;
   renderScanReqs(); renderScanCart();
 }
 async function scanExecute() {
   if (scanBusy) return;
-  const actor = $v('scanActor'), src = $v('scanSrc'), dst = $v('scanDst'), cust = dst === 'CUST';
+  const actor = $v('scanActor'), src = $v('scanSrc'), dst = $v('scanDst'), cust = dst === 'CUST', out = dst.startsWith('OUT:');
   if (!actor) return alert('⚠️ 実施者を選択してください。');
   const items = scanCart.filter(c => c.qty > 0).map(c => ({ part: `${c.id} ${c.name}`, qty: c.qty }));
   if (!items.length) return alert('⚠️ 移動する部品を読み取ってください。');
   if (scanCart.some(c => !(c.qty > 0) || !Number.isInteger(c.qty))) return alert('⚠️ 数量は1以上の整数にしてください。');
-  if (!cust && dst === src) return alert('⚠️ 移動元と移動先が同じです。');
+  if (!cust && !out && dst === src) return alert('⚠️ 移動元と移動先が同じです。');
   const custName = $v('scanCust').trim();
-  if (cust && !custName) return alert('⚠️ お客様名を入力してください。');
-  if (cust) { const d = findDuplicateMoves(custName, items); if (d.length && !confirm('同じお客様宛に、同じ部品の手配がすでにあります:\n' + d.join('\n') + '\n追加で移動しますか？')) return; }
+  if ((cust || dst === 'OUT:その他') && !custName) return alert(cust ? '⚠️ お客様名を入力してください。' : '⚠️ 送り先名を入力してください。');
+  const outName = dst === 'OUT:その他' ? custName : dst.slice(4), destName = cust ? custName : out ? outName : '';
+  if (destName) { const d = findDuplicateMoves(destName, items); if (d.length && !confirm('同じ送り先宛に、同じ部品の手配がすでにあります:\n' + d.join('\n') + '\n追加で移動しますか？')) return; }
   const sh = checkStockShortage(items.map(i => ({ name: i.part, qty: i.qty, source: src })));
   if (sh.length && !confirm('移動元の在庫が不足し、マイナスになります。続行しますか？\n' + sh.map(s => `${s.partName}: ${s.currentStock} → ${s.afterStock}`).join('\n'))) return;
   const deltas = [];
-  items.forEach(i => { const id = partById(i.part).id; deltas.push({ partId: id, user: src, delta: -i.qty }); if (!cust) deltas.push({ partId: id, user: dst, delta: i.qty }); });
+  items.forEach(i => { const id = partById(i.part).id; deltas.push({ partId: id, user: src, delta: -i.qty }); if (!cust && !out) deltas.push({ partId: id, user: dst, delta: i.qty }); });
   scanBusy = true; $e('scanExecBtn').disabled = true; showLoading('移動中...');
   try {
     if (!(await applyDeltas(deltas))) return;
@@ -2049,9 +2074,9 @@ async function scanExecute() {
       try { ok = (await postGAS({ action: 'savePending', id: ref, type: MOVE_TYPE.PARTS_ONLY, customer: custName, destination: custName, receiver: $v('scanReceiver'), sourceUser: src, instructionDate: jstYMD().replace(/-/g, '/'), arrivalDate: jstYMD(), itemsJson: JSON.stringify(items), status: 'pending', picked: JSON.stringify(picked) })).status === 'success'; } catch (e) {}
       if (!ok) { await applyDeltas(deltas.map(d => ({ ...d, delta: -d.delta }))); return alert('⚠️ 保存に失敗したため、在庫を元に戻しました。もう一度お試しください。'); }
     }
-    postGAS({ action: 'saveMoveLog', time: now, actor, kind: cust ? '客先仮倉庫へ' : '在庫移動', from: src, to: cust ? custName : dst, customer: custName, itemsJson: JSON.stringify(items), ref }).catch(() => {});
+    postGAS({ action: 'saveMoveLog', time: now, actor, kind: cust ? '客先仮倉庫へ' : out ? '他拠点へ出庫' : '在庫移動', from: src, to: destName || dst, customer: cust ? custName : '', itemsJson: JSON.stringify(items), ref }).catch(() => {});
     scanCart = []; $e('scanCust').value = '';
-    alert(cust ? `✅ ${src} から お客様仮倉庫（${custName}）へ移動しました。作業報告の「移動手配済みリスト」から選べます。` : `✅ ${src} から ${dst} へ移動しました。`);
+    alert(cust ? `✅ ${src} から お客様仮倉庫（${custName}）へ移動しました。作業報告の「移動手配済みリスト」から選べます。` : out ? `✅ ${src} の在庫から減算し、${outName} への出庫として記録しました。` : `✅ ${src} から ${dst} へ移動しました。`);
     await fetchAllDataFromGAS();
   } finally { scanBusy = false; $e('scanExecBtn').disabled = false; hideLoading(); }
 }
