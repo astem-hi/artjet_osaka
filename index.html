@@ -522,7 +522,8 @@ async function applyDeltas(deltas) {
   try {
     const j = await postGAS({ action: 'batchUpdateStock', deltas: JSON.stringify(deltas) });
     if (j.status === 'success') return true;
-    alert('⚠️ 在庫の更新に失敗しました: ' + (j.message || ''));
+    const miss = (j.errors || []).map(e => `・品番 ${e.partId} / 担当 ${e.user}`).join('\n');   // どの品番・担当者が見つからないかも表示
+    alert('⚠️ 在庫の更新に失敗しました（在庫は変更されていません）: ' + (j.message || '') + (miss ? '\n' + miss + '\n\n品番を変更した場合は、このページを再読み込み（F5）して、部品を選び直してください。' : ''));
   } catch (err) { console.error(err); alert('⚠️ 通信エラーで在庫を更新できませんでした。'); }
   return false;
 }
