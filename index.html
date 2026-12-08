@@ -102,13 +102,24 @@ th{background:#f1f3f5}
 
     <label>依頼種別</label>
     <select id="moveType" onchange="onMoveTypeChange(); saveDraft('move');">
-      <option value="倉庫移動">倉庫移動</option>
-      <option value="大阪事務所から他拠点へ（倉庫移動）">大阪事務所から他拠点へ（倉庫移動）</option>
-      <option value="通常販売で出荷">通常販売で出荷</option>
-      <option value="大阪事務所在庫から発送（部品移動のみ）">大阪事務所在庫から発送（部品移動のみ）</option>
-      <option value="大阪事務所在庫から出荷（売り立て処理のみ）">大阪事務所在庫から出荷（売り立て処理のみ）</option>
-      <option value="ヘッドクリーナー在庫落とし">ヘッドクリーナー在庫落とし</option>
+      <optgroup label="倉庫移動">
+        <option value="倉庫移動">他拠点から大阪拠点に倉庫移動</option>
+        <option value="大阪事務所から他拠点へ（倉庫移動）">大阪事務所から他拠点へ（倉庫移動）</option>
+        <option value="大阪事務所在庫から発送（部品移動のみ）">大阪事務所在庫から発送（部品移動のみ）</option>
+      </optgroup>
+      <optgroup label="売り立て出荷">
+        <option value="通常販売で出荷">他拠点から通常販売で出荷</option>
+        <option value="大阪事務所在庫から出荷（売り立て処理のみ）">大阪事務所在庫から出荷（売り立て処理のみ）</option>
+      </optgroup>
+      <optgroup label="在庫落とし">
+        <option value="ヘッドクリーナー在庫落とし">ヘッドクリーナー在庫落とし</option>
+      </optgroup>
     </select>
+
+    <div id="moveFromSection">
+      <label>発送元</label>
+      <select id="moveFrom" onchange="generateMoveText(); saveDraft('move');"><option value="TDC・名古屋" selected>TDC・名古屋</option><option value="東京">東京</option></select>
+    </div>
 
     <div id="moveSourceSection" style="display:none;">
       <label>減算元・持出元 <span style="color:red;">*必須</span></label>
@@ -457,6 +468,7 @@ const MOVE_TYPE = {
   WAREHOUSE: '倉庫移動', SALE: '通常販売で出荷', PARTS_ONLY: '大阪事務所在庫から発送（部品移動のみ）',
   SELL_ONLY: '大阪事務所在庫から出荷（売り立て処理のみ）', HEAD_CLEANER: 'ヘッドクリーナー在庫落とし', TRANSFER_OUT: '大阪事務所から他拠点へ（倉庫移動）'
 };
+const moveTypeLabel = t => ({ [MOVE_TYPE.WAREHOUSE]: '他拠点から大阪拠点に倉庫移動', [MOVE_TYPE.SALE]: '他拠点から通常販売で出荷' }[t] || t);   // 画面表示用の名称(保存済みの種別の値は、そのまま)
 const isTransferOut = m => m.type === MOVE_TYPE.TRANSFER_OUT;   // 他拠点へ出す依頼(大阪の在庫ではなくなるので、仮倉庫・作業報告には出さない)
 
 // ---- 状態 ----
@@ -781,6 +793,7 @@ function getEffectiveArrivalDate() { const v = $v('moveArrivalCustom'); return (
 // ---- 種別・送り先 ----
 function onMoveTypeChange() {
   const type = $v('moveType'), dest = document.getElementById('moveDestType'), box = document.getElementById('moveItemsContainer');
+  document.getElementById('moveFromSection').style.display = type === MOVE_TYPE.WAREHOUSE ? 'block' : 'none';   // 発送元は、他拠点から大阪拠点への倉庫移動のときだけ
   document.getElementById('receiverSection').style.display = (type === MOVE_TYPE.WAREHOUSE || type === MOVE_TYPE.PARTS_ONLY) ? 'block' : 'none';
   document.getElementById('moveSourceSection').style.display = (type === MOVE_TYPE.SELL_ONLY || type === MOVE_TYPE.PARTS_ONLY || type === MOVE_TYPE.TRANSFER_OUT) ? 'block' : 'none';
   if (type === MOVE_TYPE.HEAD_CLEANER) {
@@ -841,7 +854,7 @@ function generateMoveText() {
 
   const src = $v('moveSourceUser');
   const pickNote = (type === MOVE_TYPE.PARTS_ONLY) ? '※システム登録済みです。出庫後は「QR移動」タブの「依頼の対応」で✓をお願いします。\n' : '';
-  let head = 'お疲れ様です。倉庫移動をお願いいたします。', note = '倉庫移動扱いでお願いいたします。';
+  let head = type === MOVE_TYPE.WAREHOUSE ? `お疲れ様です。${$v('moveFrom') || 'TDC・名古屋'}から倉庫移動をお願いいたします。` : 'お疲れ様です。倉庫移動をお願いいたします。', note = '倉庫移動扱いでお願いいたします。';
   if (type === MOVE_TYPE.HEAD_CLEANER) { head = 'お疲れ様です。在庫落とし処理をお願いいたします。'; note = '在庫落とし扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.SALE) { head = 'お疲れ様です。通常販売で出荷をお願いいたします。'; note = '通常販売扱いでお願いいたします。'; }
   else if (type === MOVE_TYPE.PARTS_ONLY) { head = `お疲れ様です。${src}所有の在庫から部品発送をお願いいたします。`; note = '部品移動扱いでお願いいたします。'; }
@@ -930,6 +943,7 @@ function resetMoveFormSilently() {
   try { localStorage.removeItem('draft_move'); } catch (e) {}
   currentMoveId = null;
   document.getElementById('moveType').value = MOVE_TYPE.WAREHOUSE;
+  document.getElementById('moveFrom').value = 'TDC・名古屋';
   document.getElementById('moveItemsContainer').innerHTML = '';
   document.getElementById('moveYashiroToggle').checked = false;
   document.getElementById('remarksToggle').checked = false;
@@ -948,7 +962,7 @@ function saveDraft(formName) {
         items.push({ text: r.querySelector('.move-part-search').value, qty: q ? q.value : '' });
       });
       localStorage.setItem('draft_move', JSON.stringify({
-        type: $v('moveType'), sourceUser: $v('moveSourceUser'), receiver: $v('moveReceiver'),
+        type: $v('moveType'), moveFrom: $v('moveFrom'), sourceUser: $v('moveSourceUser'), receiver: $v('moveReceiver'),
         shippingDate: $v('moveShippingDate'), shippingCustom: $v('moveShippingCustom'),
         arrivalDate: $v('moveArrivalDate'), arrivalCustom: $v('moveArrivalCustom'),
         destType: $v('moveDestType'), destCustom: $v('moveDestCustom'),
@@ -968,7 +982,7 @@ function loadDraft(formName) {
   if (!d) return;
   const set = (id, v) => { if (v !== undefined && v !== null && v !== '') document.getElementById(id).value = v; };
   if (formName === 'move') {
-    set('moveType', d.type); onMoveTypeChange();
+    set('moveType', d.type); onMoveTypeChange(); set('moveFrom', d.moveFrom);
     set('moveSourceUser', d.sourceUser); set('moveReceiver', d.receiver);
     set('moveShippingDate', d.shippingDate); set('moveShippingCustom', d.shippingCustom); toggleCustomDate('moveShippingDate', 'moveShippingCustom');
     set('moveArrivalDate', d.arrivalDate); set('moveArrivalCustom', d.arrivalCustom); toggleCustomDate('moveArrivalDate', 'moveArrivalCustom');
@@ -1430,7 +1444,7 @@ function renderTempCustomerStock() {
   moves.forEach(m => {
     const div = document.createElement('div'); div.className = 'unproc-card'; div.style.background = '#fff';
     const canReturn = !isBaseDest(m);
-    div.innerHTML = `<div><b>[${isBaseDest(m) ? '移動中' : '客先'}] ${esc(m.customer)}</b> <span style="font-size:.75rem;">(${esc(m.type)} / 責任者: ${esc(m.receiver)}${m.sourceUser ? ' / 持出元: ' + esc(m.sourceUser) : ''})</span></div>
+    div.innerHTML = `<div><b>[${isBaseDest(m) ? '移動中' : '客先'}] ${esc(m.customer)}</b> <span style="font-size:.75rem;">(${esc(moveTypeLabel(m.type))} / 責任者: ${esc(m.receiver)}${m.sourceUser ? ' / 持出元: ' + esc(m.sourceUser) : ''})</span></div>
       <div style="font-size:.8rem;color:#555;margin:4px 0;">${parseItems(m).map(i => `・${esc(i.part)} × ${i.qty}`).join('<br>')}</div>` +
       (canReturn ? `<div style="display:flex;gap:6px;margin-top:6px;align-items:center;"><span style="font-size:.75rem;">戻し先:</span>
         <select class="return-target-user" style="padding:2px 4px;font-size:.8rem;margin:0;flex:1;">${ALL_TARGETS.map(t => `<option value="${t}" ${t === (m.sourceUser || m.receiver) ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -1942,7 +1956,22 @@ function findDuplicateMoves(customer, items) {
     parseItems(m).forEach(i => { if (ids.has(pickKey(i.part))) out.push(`${m.customer}宛: ${i.part} × ${i.qty}（指示日 ${m.instructionDate}）`); }));
   return out;
 }
-function scanMsg(t, bad) { const el = $e('scanMsg'); el.textContent = t; el.style.color = bad ? '#d9534f' : '#28a745'; }
+let scanToastTimer = null;
+// 読み取りの結果を、画面の上に大きく出す(完了は約1秒、エラーは少し長く表示して自動で消す)
+function scanToast(text, bad) {
+  let el = document.getElementById('scanToast');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'scanToast';
+    el.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10001;max-width:92%;padding:12px 20px;border-radius:12px;color:#fff;font-weight:bold;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;display:none;';
+    document.body.appendChild(el);
+  }
+  el.style.background = bad ? '#d9534f' : '#28a745';
+  el.innerHTML = `<div style="font-size:1.2rem;">${bad ? '⚠️ 読み取りエラー' : '✅ 読み取り完了'}</div><div style="font-size:.85rem;margin-top:2px;">${esc(text)}</div>`;
+  el.style.display = 'block';
+  clearTimeout(scanToastTimer);
+  scanToastTimer = setTimeout(() => { el.style.display = 'none'; }, bad ? 2200 : 1000);
+}
+function scanMsg(t, bad) { const el = $e('scanMsg'); el.textContent = t; el.style.color = bad ? '#d9534f' : '#28a745'; scanToast(t, bad); }
 
 // ---- カメラ ----
 async function toggleScan() { if (scanner) await stopScan(); else await startScan(); }
