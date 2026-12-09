@@ -60,6 +60,18 @@ th{background:#f1f3f5}
 #loadingOverlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:9999;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:1.1rem}
 .spinner{width:45px;height:45px;border:5px solid #f3f3f3;border-top:5px solid var(--accent-color);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px}
 @keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+
+/* ラベル作成(A-ONE 24面): 用紙上の位置をmmで指定して印刷する */
+.lbl-sheet{position:relative;width:210mm;height:297mm;background:#fff;overflow:hidden;page-break-after:always;break-after:page}
+.lbl-sheet:last-child{page-break-after:auto;break-after:auto}
+.lbl-box{position:absolute;width:66mm;height:33.9mm;box-sizing:border-box;overflow:hidden;color:#000;font-family:"Yu Gothic","Meiryo","Noto Sans JP",sans-serif}
+.lbl-qr{position:absolute;left:2mm;top:3.45mm;width:27mm;height:27mm}
+.lbl-txt{position:absolute;left:30mm;top:3mm;width:34.5mm;height:28mm;overflow:hidden}
+.lbl-id{font-size:15pt;font-weight:bold;line-height:1.15}
+.lbl-name{line-height:1.25;margin-top:1.2mm;text-wrap:balance;overflow-wrap:anywhere;line-break:strict}
+.lbl-guide{border:.3mm solid #000;font-size:7pt;padding:1mm}
+#labelPrint{display:none}
+@media print{body.printing-labels>*:not(#labelPrint){display:none!important}body.printing-labels #labelPrint{display:block!important}body.printing-labels{padding:0!important;margin:0!important;background:#fff!important}}
 </style>
 </head>
 <body>
@@ -75,6 +87,7 @@ th{background:#f1f3f5}
   <button class="tab-btn" id="btn-stock" onclick="switchTab('stock')">👤 個人在庫</button>
   <button class="tab-btn" id="btn-inventory" onclick="switchTab('inventory')">📦 棚卸</button>
   <button class="tab-btn" id="btn-scan" onclick="switchTab('scan')">📷 QR移動</button>
+  <button class="tab-btn" id="btn-labels" onclick="switchTab('labels')">🏷 ラベル作成</button>
 </div>
 
 <!-- タブ1: 棚マップ -->
@@ -341,6 +354,40 @@ th{background:#f1f3f5}
   </div>
 </div>
 
+<!-- タブ7: ラベル作成 -->
+<div id="tab-labels" class="tab-content">
+  <div class="panel">
+    <div class="section-title"><span>🏷 ラベル作成（A-ONE 24面・66×33.9mm）</span><span id="lblSummary" style="font-size:.8rem;color:#007bff;"></span></div>
+    <label>品番をまとめて入力（1行に1品番。枚数は「AJ-5000,3」または「AJ-5000 ×3」。省略は1枚）</label>
+    <textarea id="lblBulk" rows="5" placeholder="AJ-5000&#10;AJ-5001,3&#10;AJ-5002 フラットケーブル ×2"></textarea>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm" onclick="labelBulkApply()">この内容を反映</button><button class="btn btn-secondary btn-sm" onclick="labelClear()">枚数をすべて0に戻す</button></div>
+    <div id="lblBulkMsg" style="font-size:.82rem;margin-top:6px;"></div>
+  </div>
+  <div class="panel">
+    <div class="section-title"><span>部品を選んで枚数を指定</span></div>
+    <input type="text" id="lblSearch" placeholder="🔍 品番・品名で絞り込み..." oninput="renderLabelList()">
+    <div style="max-height:320px;overflow:auto;"><table><thead><tr><th>品番</th><th>品名</th><th style="width:90px;">枚数</th></tr></thead><tbody id="lblBody"></tbody></table></div>
+  </div>
+  <div class="panel">
+    <div class="section-title"><span>印刷の設定</span></div>
+    <div class="grid-2col">
+      <div><label>最初のシートの開始位置（使いかけ用 1〜24）</label><input type="number" id="lblStart" min="1" max="24" value="1" onchange="labelSettingsChanged()"></div>
+      <div><label>品名の印字</label><select id="lblName" onchange="labelSettingsChanged()"><option value="1">する</option><option value="0">しない</option></select></div>
+    </div>
+    <div class="grid-2col">
+      <div><label>位置の微調整 横（mm・右が＋）</label><input type="number" id="lblOffX" step="0.1" value="0" onchange="labelSettingsChanged()"></div>
+      <div><label>位置の微調整 縦（mm・下が＋）</label><input type="number" id="lblOffY" step="0.1" value="0" onchange="labelSettingsChanged()"></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-success" style="flex:2;" onclick="printLabels(false)">🖨 ラベルを印刷</button><button class="btn btn-secondary" style="flex:1;" onclick="printLabels(true)">位置確認用の枠を印刷</button></div>
+    <p style="font-size:.78rem;color:#555;margin:8px 0 0;">印刷画面では、用紙「A4」・倍率「100%（実際のサイズ）」・余白「なし」にしてください。使いかけのシートは、「開始位置」に、最初に印刷する枠の番号（左上が1、右へ数える）を入れます。</p>
+  </div>
+  <div class="panel">
+    <div class="section-title"><span>プレビュー（最大3シート）</span></div>
+    <div id="lblPreview" style="background:#e9ecef;padding:8px;border-radius:6px;"></div>
+  </div>
+</div>
+<div id="labelPrint"></div>
+
 <!-- ===== モーダル類 ===== -->
 
 <!-- 棚卸入力 -->
@@ -454,6 +501,7 @@ th{background:#f1f3f5}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 // ============================================================
 // 第3部: 共通部品・データ取得・棚マップ
@@ -602,6 +650,7 @@ function switchTab(tabId) {
   if (tabId === 'inventory') renderInventoryTab();
   if (tabId !== 'scan') stopScan();
   if (tabId === 'scan') renderScanTab();
+  if (tabId === 'labels') renderLabelTab();
   if (tabId === 'report') { renderUnprocessedLists(); refreshReportSourceSelects(); }
 }
 
@@ -656,7 +705,7 @@ async function fetchAllDataFromGAS() {
 }
 function renderAll() {
   handleMapSearch(); renderStockTable(); renderUnprocessedLists(); renderTempCustomerStock();
-  renderDiffLogs(); renderInventoryTab(); refreshReportSourceSelects(); renderScanTab();
+  renderDiffLogs(); renderInventoryTab(); refreshReportSourceSelects(); renderScanTab(); renderLabelTab();
 }
 function parseStockData(rows) {
   return rows.map((o, i) => ({
@@ -2118,6 +2167,126 @@ async function scanExecute() {
     alert(cust ? `✅ ${src} から お客様仮倉庫（${custName}）へ移動しました。作業報告の「移動手配済みリスト」から選べます。` : out ? `✅ ${src} の在庫から減算し、${outName} への出庫として記録しました。` : `✅ ${src} から ${dst} へ移動しました。`);
     await fetchAllDataFromGAS();
   } finally { scanBusy = false; $e('scanExecBtn').disabled = false; hideLoading(); }
+}
+
+// ============================================================
+// 第9部: ラベル作成(A-ONE 24面 四辺余白付 66×33.9mm)
+//  ・品番ごとに枚数を指定し、複数の品番をまとめて印刷できる。使いかけのシートは、開始位置を指定する
+//  ・QRコードには品番だけを入れる(QR移動タブで読み取る内容と同じ)
+//  ・印刷はブラウザの印刷機能(用紙 A4・倍率100%・余白なし)。位置は、mm単位で指定している
+// ============================================================
+const LBL = { COLS: 3, ROWS: 8, W: 66.0, H: 33.9 };
+LBL.ML = (210 - LBL.COLS * LBL.W) / 2;   // 左右の余白(均等と仮定)
+LBL.MT = (297 - LBL.ROWS * LBL.H) / 2;   // 上下の余白(均等と仮定)
+let labelCopies = {}, labelInit = false, labelPreviewTimer = null;
+
+// QRコードをSVGで作る(周囲の余白は、ラベル用紙の白地があるため2モジュール)
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  const q = qrcode(0, 'M'); q.addData(String(text)); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!q.isDark(r, c)) continue;
+      let len = 1; while (c + len < n && q.isDark(r, c + len)) len++;      // 横に続く黒を1つにまとめる
+      d += `M${c + 2},${r + 2}h${len}v1h-${len}z`; c += len - 1;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" style="width:100%;height:100%;display:block;"><path d="${d}" fill="#000"/></svg>`;
+}
+function labelHtml(item, opts) {
+  const nm = item.name || '', fs = nm.length <= 12 ? 9.5 : nm.length <= 20 ? 8.5 : nm.length <= 30 ? 7.5 : 6.5;
+  return `<div class="lbl-qr">${qrSvg(item.id)}</div><div class="lbl-txt"><div class="lbl-id">${esc(item.id)}</div>${opts.name ? `<div class="lbl-name" style="font-size:${fs}pt;">${esc(nm)}</div>` : ''}</div>`;
+}
+// items: [{id,name}] を、開始位置から順に並べたシートのHTMLの配列にする(guide=trueなら枠だけ)
+function buildLabelSheets(items, start, offX, offY, opts, guide) {
+  const per = LBL.COLS * LBL.ROWS, sheets = Math.max(1, Math.ceil((start - 1 + items.length) / per)), out = [];
+  for (let s = 0; s < sheets; s++) {
+    let h = '';
+    for (let k = 0; k < per; k++) {
+      const idx = s * per + k - (start - 1), r = Math.floor(k / LBL.COLS), c = k % LBL.COLS;
+      const left = (LBL.ML + c * LBL.W + offX).toFixed(2), top = (LBL.MT + r * LBL.H + offY).toFixed(2);
+      if (guide) h += `<div class="lbl-box lbl-guide" style="left:${left}mm;top:${top}mm;">${k + 1}</div>`;
+      else if (idx >= 0 && idx < items.length) h += `<div class="lbl-box" style="left:${left}mm;top:${top}mm;">${labelHtml(items[idx], opts)}</div>`;
+    }
+    out.push(`<div class="lbl-sheet">${h}</div>`);
+  }
+  return out;
+}
+function labelItems() {
+  const out = [];
+  globalPartsData.forEach(p => { const n = labelCopies[p.id] || 0; for (let i = 0; i < n; i++) out.push({ id: p.id, name: p.name }); });
+  return out;
+}
+function labelOpts() {
+  return { start: Math.min(24, Math.max(1, Math.floor(Number($v('lblStart')) || 1))), offX: Number($v('lblOffX')) || 0, offY: Number($v('lblOffY')) || 0, name: $v('lblName') !== '0' };
+}
+function labelSummaryText() {
+  const items = labelItems(), o = labelOpts(), kinds = Object.keys(labelCopies).filter(k => labelCopies[k] > 0).length;
+  return items.length ? `${kinds}品番・計${items.length}枚 → シート${Math.ceil((o.start - 1 + items.length) / (LBL.COLS * LBL.ROWS))}枚` : '枚数が未指定です';
+}
+
+// ---- 画面 ----
+function renderLabelTab() {
+  if (!$e('lblBody')) return;
+  if (!labelInit) {                                           // 設定(開始位置・微調整)は、前回の値を復元
+    labelInit = true;
+    try { const sv = JSON.parse(localStorage.getItem('lbl_settings') || 'null'); if (sv) { $e('lblOffX').value = sv.offX || 0; $e('lblOffY').value = sv.offY || 0; $e('lblName').value = sv.name === false ? '0' : '1'; } } catch (e) {}
+  }
+  renderLabelList();
+}
+function renderLabelList() {
+  const kw = $v('lblSearch').trim(), body = $e('lblBody'); body.innerHTML = '';
+  globalPartsData.filter(p => !kw || isMatched(p.id, kw) || isMatched(p.name, kw)).slice(0, 400).forEach(p => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${esc(p.id)}</td><td>${esc(p.name)}</td><td><input type="number" min="0" max="99" style="margin:0;" value="${labelCopies[p.id] || ''}" placeholder="0"></td>`;
+    tr.querySelector('input').oninput = e => { const n = Math.max(0, Math.min(99, Math.floor(Number(e.target.value) || 0))); if (n) labelCopies[p.id] = n; else delete labelCopies[p.id]; labelChanged(); };
+    body.appendChild(tr);
+  });
+  $e('lblSummary').textContent = labelSummaryText(); scheduleLabelPreview();
+}
+function labelChanged() { $e('lblSummary').textContent = labelSummaryText(); scheduleLabelPreview(); }
+function labelSettingsChanged() {
+  try { const o = labelOpts(); localStorage.setItem('lbl_settings', JSON.stringify({ offX: o.offX, offY: o.offY, name: o.name })); } catch (e) {}
+  labelChanged();
+}
+function scheduleLabelPreview() { clearTimeout(labelPreviewTimer); labelPreviewTimer = setTimeout(renderLabelPreview, 250); }
+function renderLabelPreview() {
+  const box = $e('lblPreview'); if (!box) return;
+  const items = labelItems(), o = labelOpts();
+  if (!items.length) { box.innerHTML = '<div style="color:#666;font-size:.85rem;">品番と枚数を指定すると、ここにプレビューが出ます。</div>'; return; }
+  if (typeof qrcode !== 'function') { box.innerHTML = '<div style="color:#d9534f;font-weight:bold;">⚠️ QRコードの部品を読み込めませんでした。通信状況を確認して、再読み込みしてください。</div>'; return; }
+  const all = buildLabelSheets(items, o.start, o.offX, o.offY, o, false), sc = 0.4;
+  box.innerHTML = all.slice(0, 3).map(h => `<div style="width:calc(210mm*${sc});height:calc(297mm*${sc});margin:0 auto 10px;border:1px solid #adb5bd;overflow:hidden;background:#fff;"><div style="transform:scale(${sc});transform-origin:top left;width:210mm;">${h}</div></div>`).join('') +
+    (all.length > 3 ? `<div style="text-align:center;font-size:.8rem;color:#555;">…ほか ${all.length - 3} シート（印刷には含まれます）</div>` : '');
+}
+
+// ---- まとめて入力・クリア ----
+function labelBulkApply() {
+  const unknown = []; let ok = 0;
+  $v('lblBulk').split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+    const m = line.match(/^([A-Za-z]+-?\d+)(.*)$/);                         // 行の先頭が品番。そのあとに品名が続いていてもよい
+    const cm = m && m[2].match(/[,，、×\t]\s*(\d{1,2})\s*$/);                  // 行末が「,3」「×3」なら枚数(品名の末尾の数字は、枚数と見なさない)
+    const p = m && partById(m[1]);
+    if (!p) { unknown.push(line.split(/\s/)[0]); return; }
+    labelCopies[p.id] = cm ? Math.max(1, Number(cm[1])) : 1; ok++;
+  });
+  $e('lblBulkMsg').innerHTML = `<span style="color:#28a745;font-weight:bold;">✅ ${ok}品番を反映しました。</span>` + (unknown.length ? `<br><span style="color:#d9534f;font-weight:bold;">⚠️ 在庫に登録がなく、反映できなかった品番: ${esc(unknown.join('、'))}</span>` : '');
+  renderLabelList();
+}
+function labelClear() { if (!confirm('すべての枚数を0に戻します。よろしいですか？')) return; labelCopies = {}; $e('lblBulkMsg').innerHTML = ''; renderLabelList(); }
+
+// ---- 印刷 ----
+function printLabels(guide) {
+  const items = labelItems(), o = labelOpts();
+  if (!guide && !items.length) return alert('⚠️ 印刷する品番と枚数を指定してください。');
+  if (!guide && typeof qrcode !== 'function') return alert('⚠️ QRコードの部品を読み込めませんでした。通信状況を確認して、ページを再読み込みしてください。');
+  $e('labelPrint').innerHTML = buildLabelSheets(guide ? [] : items, guide ? 1 : o.start, o.offX, o.offY, o, guide).join('');
+  const st = document.createElement('style'); st.id = 'labelPageStyle'; st.textContent = '@page{size:A4;margin:0}'; document.head.appendChild(st);
+  document.body.classList.add('printing-labels');
+  const done = () => { document.body.classList.remove('printing-labels'); $e('labelPrint').innerHTML = ''; const s = document.getElementById('labelPageStyle'); if (s) s.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 150);
 }
 </script>
 </body>
