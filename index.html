@@ -497,14 +497,17 @@ function getTomorrowStrAM() { const t = ymdAddDays(jstYMD(), 1); return `${Numbe
 
 // ---- ローディング(入れ子でも途中で消えない) ----
 let loadingDepth = 0;
+let loadingWatchdog = null;
 function showLoading(msg = 'スプレッドシートと同期中...') {
   loadingDepth++;
+  clearTimeout(loadingWatchdog);
+  loadingWatchdog = setTimeout(() => { loadingDepth = 0; document.getElementById('loadingOverlay').style.display = 'none'; }, 100000);   // 想定外で消えないときの安全装置
   document.getElementById('loadingMsg').innerText = msg;
   document.getElementById('loadingOverlay').style.display = 'flex';
 }
 function hideLoading() {
   loadingDepth = Math.max(0, loadingDepth - 1);
-  if (!loadingDepth) document.getElementById('loadingOverlay').style.display = 'none';
+  if (!loadingDepth) { clearTimeout(loadingWatchdog); document.getElementById('loadingOverlay').style.display = 'none'; }
 }
 
 // ---- クリップボード(iPhone等で拒否されないよう、ボタンを押した直後に呼ぶ) ----
@@ -523,8 +526,13 @@ function fallbackCopy(text) {
 }
 
 // ---- GAS通信(書き込みはすべてPOST。長いデータでもURL長の制限に当たらない) ----
+// 通信に時間切れを設ける(応答が来ないとき、「読み込み中」のまま止まらないように)
+async function fetchWithTimeout(url, opts = {}, ms = 30000) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
+}
 async function postGAS(params) {
-  const res = await fetch(GAS_API_URL, { method: 'POST', body: new URLSearchParams(params) });
+  const res = await fetchWithTimeout(GAS_API_URL, { method: 'POST', body: new URLSearchParams(params) }, 60000);
   return await res.json();
 }
 // 在庫の増減をまとめて1回で反映(全部成功か全部失敗)。deltas: [{partId, user, delta}]
@@ -630,7 +638,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 async function fetchAllDataFromGAS() {
   showLoading('最新データを読み込み中...');
   try {
-    const res = await fetch(GAS_API_URL + '?action=getData&_t=' + Date.now());
+    const res = await fetchWithTimeout(GAS_API_URL + '?action=getData&_t=' + Date.now(), {}, 30000);
     const json = await res.json();
     if (json.status !== 'success') throw new Error(json.message || 'status');
     globalPartsData = parseStockData(json.stock || []);
@@ -641,7 +649,8 @@ async function fetchAllDataFromGAS() {
     return true;
   } catch (err) {
     console.error('データ同期失敗:', err);
-    document.getElementById('mapPartsList').innerText = '⚠️ データを読み込めませんでした。通信状況を確認して、ページを再読み込みしてください。';
+    const slow = err && err.name === 'AbortError';
+    document.getElementById('mapPartsList').innerHTML = `<div style="padding:10px;color:#d9534f;font-weight:bold;">⚠️ ${slow ? '30秒以内に応答がありませんでした（サーバー側が混み合っている可能性があります）。' : 'データを読み込めませんでした。'}</div><button class="btn btn-sm" onclick="fetchAllDataFromGAS()">🔄 もう一度読み込む</button>`;
     return false;
   } finally { hideLoading(); }
 }
@@ -1886,7 +1895,7 @@ async function downloadInvExcel(kind) {
 async function downloadHistoryExcel(id, kind) {
   showLoading('履歴を読み込み中...');
   try {
-    const j = await (await fetch(GAS_API_URL + '?action=getInventorySummary&id=' + encodeURIComponent(id))).json();
+    const j = await (await fetchWithTimeout(GAS_API_URL + '?action=getInventorySummary&id=' + encodeURIComponent(id))).json();
     if (j.status !== 'success' || !j.summaryJson) return alert('⚠️ 履歴を取得できませんでした。');
     const sm = JSON.parse(j.summaryJson);
     await exportInvExcel(sm.rows, kind, sm.bugyoDate, id);
