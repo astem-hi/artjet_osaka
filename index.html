@@ -398,7 +398,9 @@ th{background:#f1f3f5}
     <div style="display:flex;gap:6px;margin-bottom:8px;">
       <div class="part-search-container" style="flex:1;"><input type="text" id="invAddPart" placeholder="➕ リスト外の部品を追加（品番・品名で検索）" style="margin:0;" oninput="invShowDropdown()" onfocus="invShowDropdown()"><div class="part-dropdown-list" id="invAddDropdown" style="max-height:35vh;"></div></div>
       <button class="btn btn-secondary btn-sm" onclick="invAddFromInput()">追加</button>
+      <button class="btn btn-sm" id="invScanBtn" onclick="invToggleScan()">📷 読取</button>
     </div>
+    <div id="invReader" style="display:none;width:100%;max-width:320px;margin:0 auto 8px;"></div>
     <div id="invModalRows" style="overflow-y:auto;flex:1;"></div>
     <textarea id="invRemarks" rows="2" placeholder="備考・特記事項" style="margin-top:8px;"></textarea>
     <div style="display:flex;gap:8px;"><button class="btn btn-success" style="flex:2;" onclick="submitInvReport()">📤 保存して完了にする</button><button class="btn btn-secondary" style="flex:1;" onclick="closeInvModal()">キャンセル</button></div>
@@ -1737,7 +1739,7 @@ function openInvModal(owner) {
   document.getElementById('invRemarks').value = rep ? (rep.remarks || '') : '';
   document.getElementById('invModal').style.display = 'flex';
 }
-function closeInvModal() { document.getElementById('invModal').style.display = 'none'; }
+function closeInvModal() { stopInvScan(); document.getElementById('invModal').style.display = 'none'; }
 function invAddRow(id, qty) {
   const box = document.getElementById('invModalRows');
   const dup = [...box.querySelectorAll('[data-id]')].find(r => r.dataset.id === String(id));
@@ -2287,6 +2289,41 @@ function printLabels(guide) {
   const done = () => { document.body.classList.remove('printing-labels'); $e('labelPrint').innerHTML = ''; const s = document.getElementById('labelPageStyle'); if (s) s.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   setTimeout(() => window.print(), 150);
+}
+
+// ============================================================
+// 棚卸の入力でも、QRコードを読み取って部品を呼び出せる(数量は手入力)
+//  ・読み取ると、その品番の行が一覧に入り(すでにあればその行へ移動し)、数量の入力欄にカーソルが移る
+//  ・数量を入力しやすいよう、1回読み取るとカメラは止まる。次の部品は、もう一度「📷 読取」を押す
+// ============================================================
+let invScanner = null, invCool = {};
+async function invToggleScan() { if (invScanner) await stopInvScan(); else await startInvScan(); }
+async function startInvScan() {
+  if (!window.Html5Qrcode) return alert('カメラの読み取り部品を読み込めませんでした。品番の検索をお使いください。');
+  await stopScan();                                                    // QR移動タブのカメラが動いていれば止める
+  $e('invReader').style.display = 'block';
+  invScanner = new Html5Qrcode('invReader');
+  try {
+    await invScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, onInvScanCode, () => {});
+    $e('invScanBtn').textContent = '✕ 停止';
+  } catch (e) { console.error(e); invScanner = null; $e('invReader').style.display = 'none'; alert('カメラを開始できませんでした。ブラウザのカメラの許可を確認してください。'); }
+}
+async function stopInvScan() {
+  if (invScanner) { try { await invScanner.stop(); invScanner.clear(); } catch (e) {} invScanner = null; }
+  const r = $e('invReader'), b = $e('invScanBtn');
+  if (r) r.style.display = 'none';
+  if (b) b.textContent = '📷 読取';
+}
+function onInvScanCode(text) {
+  const now = Date.now();
+  if (invCool[text] && now - invCool[text] < 2000) return;           // 同じコードを続けて拾わない
+  invCool[text] = now;
+  if (navigator.vibrate) navigator.vibrate(60);
+  const p = partById(text);
+  if (!p) return scanToast(`登録されていないコードです: ${text}`, true);
+  const row = invAddRow(p.id);
+  scanToast(`${p.id} ${p.name}（数量を入力してください）`, false);
+  stopInvScan().then(() => { row.scrollIntoView({ block: 'center' }); row.querySelector('.inv-q').focus(); });
 }
 </script>
 </body>
